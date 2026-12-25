@@ -25,7 +25,7 @@ use crate::table::Table;
 use crate::web::{url_encode, AppState, CSS};
 
 const DATA_EXT: &[&str] = &["csv", "xlsx", "xlsm", "xls", "xlsb", "ods"];
-const MODEL_EXT: &[&str] = &["ifc", "glb", "gltf"];
+pub(crate) const MODEL_EXT: &[&str] = &["ifc", "glb", "gltf"];
 
 pub(crate) type Pairs = Vec<(String, String)>;
 
@@ -138,7 +138,8 @@ pub async fn projects(State(st): State<Arc<AppState>>) -> Html<String> {
     for l in &mine {
         body += &row(l);
     }
-    body += "<li class=\"new\"><a href=\"/setup\"><b>New project</b><span class=\"cs\">From files, a database or an API. Kept in the projects folder.</span></a></li></ul></section>\
+    body += "<li class=\"new\"><a href=\"/setup\"><b>New project</b><span class=\"cs\">From files, a database or an API. Kept in the projects folder.</span></a></li>\
+             <li class=\"new\"><a href=\"/view\"><b>View a model</b><span class=\"cs\">Just look at an IFC or glTF file in 3D. No other data needed; nothing is saved.</span></a></li></ul></section>\
              <section class=\"psec\"><h2>Examples <span class=\"cs\">made-up data to try things on</span></h2><ul class=\"pgrid\">";
     for l in &examples {
         body += &row(l);
@@ -292,7 +293,7 @@ fn clean_name(f: &str) -> String {
     if s.is_empty() { "file".into() } else { s }
 }
 
-fn ext_ok(p: &str, allowed: &[&str]) -> bool {
+pub(crate) fn ext_ok(p: &str, allowed: &[&str]) -> bool {
     crate::table::split_sheet(Path::new(p)).0.extension().and_then(|e| e.to_str()).is_some_and(|e| allowed.contains(&e.to_ascii_lowercase().as_str()))
 }
 
@@ -459,7 +460,8 @@ pub async fn files_post(mut form: Multipart) -> Response {
             }
         }
         if !connect_next && (d.place("items").is_none() || d.place("events").is_none()) {
-            return Err("give the items and the stage history: a file each, or a table from a connection".into());
+            let only_model = if d.model.is_some() { ". To look at the model without them, use \"View a model\" on the projects page" } else { "" };
+            return Err(format!("give the items and the stage history: a file each, or a table from a connection{only_model}"));
         }
         // one workbook for both: the history is its next sheet with dates in it
         if !d.items.is_empty() && d.items == d.events {

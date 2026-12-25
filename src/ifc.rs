@@ -976,15 +976,21 @@ fn text_arg(e: &Entity, i: usize) -> String {
 /// Read an IFC file: every element that has a placement and a shape, with its
 /// building and storey from the spatial tree.
 pub fn read_model(path: &Path) -> Result<Model, Box<dyn Error>> {
-    if crate::gltf::is_gltf(path) {
-        let (mut model, meshes) = crate::gltf::read(path)?;
+    let bytes = fs::read(path).map_err(|e| format!("cannot read model {}: {e}", path.display()))?;
+    model_from_bytes(path, &bytes, Some(path.parent().unwrap_or(Path::new("."))))
+}
+
+/// The same from the file's contents; its name tells IFC from glTF. `folder` is
+/// where the other files of a .gltf lie (None: it came alone, through the browser).
+pub fn model_from_bytes(name: &Path, bytes: &[u8], folder: Option<&Path>) -> Result<Model, Box<dyn Error>> {
+    if crate::gltf::is_gltf(name) {
+        let (mut model, meshes) = crate::gltf::read_bytes(bytes, folder)?;
         model.meshes = meshes;
         return Ok(model);
     }
     // IFC files should be plain ASCII, but some tools write accented letters as
     // they are: read them rather than refuse the file
-    let bytes = fs::read(path).map_err(|e| format!("cannot read model {}: {e}", path.display()))?;
-    model_from_text(&String::from_utf8_lossy(&bytes))
+    model_from_text(&String::from_utf8_lossy(bytes))
 }
 
 pub fn model_from_text(text: &str) -> Result<Model, Box<dyn Error>> {

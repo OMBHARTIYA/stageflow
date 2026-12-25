@@ -15,7 +15,7 @@ It started as a Rust rebuild of a Power BI unit-progress report, made general so
 Needs Rust (`rustup`, `cargo`) and, on Windows, the Visual Studio C++ Build Tools. In this folder:
 
 ```
-cargo test --workspace                             # run the checks (120 + 36 for the 3D viewer)
+cargo test --workspace                             # run the checks (121 + 36 for the 3D viewer)
 
 cargo run -- generate --dataset office             # one building: 308 façade panels, floors, brackets -> output/office
 cargo run -- serve --config configs/office.toml    # start here: dashboard at http://127.0.0.1:3000
@@ -494,6 +494,8 @@ What glTF gives and doesn't: any shape (curves, real meshes from Blender or Sket
 
 ## Any model on its own (`view`)
 
+In the browser: **View a model** on the projects page. Choose a file or paste its path; the model is kept in memory until another one is opened or the program stops, and nothing is written. From the command line:
+
 ```powershell
 cargo run --release -- view path\to\model.ifc        # or .glb / .gltf; --port N, --check
 ```
@@ -562,6 +564,7 @@ stageflow/
 - Milestone 14 (stage 3: connectors): web APIs (JSON, paging, headers), PostgreSQL and SQL Server, secrets from environment variables, cached copies with scheduled and manual refresh, and a synthetic API to try it on. Done (PostgreSQL and SQL Server tried on local servers).
 - Milestone 13 (stage 2: data model): more tables linked by matching values, per-item measures on the model, and a model link by any element property. Done.
 - Milestone 12 (stage 1 of the studio): one-screen studio with a data pane, the model, KPIs and charts, and a timeline that replays progress on the model day by day. Done.
+- Milestone 26: "View a model" in the browser; a published copy uses its own 3D viewer files. Done.
 - Milestone 25: easier to start and to work on: practice files, a better stage order guess, VS Code tasks, a published copy. Done.
 - Milestone 24: large projects open about ten times faster. Done.
 - Milestone 23: the watched folder. Done.

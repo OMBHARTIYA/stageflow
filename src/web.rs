@@ -37,6 +37,8 @@ use viewer::pack::{Packer, Page, Part};
 /// behind a lock; with no --config the server starts on the projects page.
 pub struct AppState {
     current: std::sync::RwLock<Option<PathBuf>>,
+    /// Milestone 26: the model opened with "View a model", kept in memory only.
+    viewed: std::sync::RwLock<Option<Arc<crate::view_web::Viewed>>>,
 }
 
 impl AppState {
@@ -45,6 +47,12 @@ impl AppState {
     }
     pub fn set_current(&self, p: PathBuf) {
         *self.current.write().unwrap() = Some(p);
+    }
+    pub fn viewed(&self) -> Option<Arc<crate::view_web::Viewed>> {
+        self.viewed.read().unwrap().clone()
+    }
+    pub fn set_viewed(&self, v: crate::view_web::Viewed) {
+        *self.viewed.write().unwrap() = Some(Arc::new(v));
     }
 }
 
@@ -62,7 +70,7 @@ pub fn serve(config_path: Option<PathBuf>, port: u16, open: bool) -> Result<(), 
         Some(p) => Some(Config::load(p)?.name),
         None => None,
     };
-    let state = Arc::new(AppState { current: std::sync::RwLock::new(config_path) });
+    let state = Arc::new(AppState { current: std::sync::RwLock::new(config_path), viewed: Default::default() });
     use crate::setup_web as sw;
     use axum::routing::post;
     let app = Router::new()
@@ -74,6 +82,9 @@ pub fn serve(config_path: Option<PathBuf>, port: u16, open: bool) -> Result<(), 
         .route("/studio/frame", get(crate::studio::frame))
         .route("/studio/refresh", post(crate::studio::refresh))
         .route("/studio/version", get(crate::studio::version))
+        .route("/view", get(crate::view_web::form).post(crate::view_web::open).layer(axum::extract::DefaultBodyLimit::max(2 << 30)))
+        .route("/view/model", get(crate::view_web::page))
+        .route("/view/model.bin", get(crate::view_web::bin))
         .route("/projects", get(sw::projects))
         .route("/open", get(sw::open))
         .route("/setup", get(sw::files_page).post(sw::files_post).layer(axum::extract::DefaultBodyLimit::max(2 << 30)))
@@ -195,7 +206,7 @@ struct ModelState {
 
 pub fn serve_model(name: &str, model: ifc::Model, port: u16) -> Result<(), Box<dyn Error>> {
     let bin = model.elements.iter().any(|e| e.mesh.is_some()).then(|| crate::gltf::mesh_bin(&model, &model.meshes));
-    let page = model_page(name, &model)?;
+    let page = model_page(name, &model, "")?;
     let state = Arc::new(ModelState { page, bin });
     let app = Router::new()
         .route("/", get(|State(st): State<Arc<ModelState>>| async move { Html(st.page.clone()) }))
@@ -222,7 +233,8 @@ pub fn serve_model(name: &str, model: ifc::Model, port: u16) -> Result<(), Box<d
 
 /// The page of a model on its own: the viewer fills the window; each element's
 /// properties come from the model itself, and it opens coloured by IFC type.
-fn model_page(name: &str, model: &ifc::Model) -> Result<String, Box<dyn Error>> {
+/// `links`: where to go from here (none when it is all the server shows).
+pub fn model_page(name: &str, model: &ifc::Model, links: &str) -> Result<String, Box<dyn Error>> {
     if !viewer_built() {
         return Err("the 3D viewer is not built yet: run build-viewer.ps1".into());
     }
@@ -264,7 +276,7 @@ fn model_page(name: &str, model: &ifc::Model) -> Result<String, Box<dyn Error>> 
          <title>{t} · stageflow viewer</title><style>{CSS}\
          .model-only{{--seg-0:#c9cfd6}}@media (prefers-color-scheme:dark){{.model-only{{--seg-0:#8d949c}}}}</style></head>\
          <body><div class=\"viz-root one model-only\"><header class=\"top\"><div class=\"ttl\"><h1>{t}</h1>\
-         <p class=\"sub\">Model only: no progress data. Read on this computer; nothing is saved or sent.</p></div></header>{card}\
+         <p class=\"sub\">Model only: no progress data. Read on this computer; nothing is saved or sent.</p></div><p class=\"acts\">{links}</p></header>{card}\
          <footer>stageflow · built in Rust with AI-assisted coding</footer></div></body></html>",
         t = esc(name),
     ))
@@ -293,8 +305,12 @@ async fn item(State(st): State<Arc<AppState>>, Query(q): Query<Vec<(String, Stri
 }
 
 /// Where `build-viewer.ps1` puts the compiled 3D viewer (Rust compiled to WebAssembly).
+/// A published copy (publish.ps1) has its own beside the program; otherwise it is
+/// the one in the project folder this program was built from.
 fn viewer_dir() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("viewer").join("pkg")
+    let pkg = |root: &std::path::Path| root.join("viewer").join("pkg");
+    let own = std::env::current_exe().ok().and_then(|e| e.parent().map(pkg)).filter(|d| d.is_dir());
+    own.unwrap_or_else(|| pkg(std::path::Path::new(env!("CARGO_MANIFEST_DIR"))))
 }
 
 /// True once the viewer has been built; until then the dashboard shows the SVG views.
@@ -1041,10 +1057,11 @@ fn viewer_section(title: &str, sub: &str, key: &str, blocks: &str, json: &str, m
          {script}<style>{css}</style><script type=\"module\">{js}</script></section>",
          css = crate::fullview::CSS,
          js = crate::fullview::JS,
+        // (model.bin with no slash: beside this page, so /view/model gets /view/model.bin)
         // a glTF model's triangles come separately, as binary: the viewer starts with the
         // bounding boxes and swaps in the real shapes when they arrive
         script = if meshes {
-            "<script type=\"module\">import init, { load_meshes } from \"/viewer/viewer.js\"; const r = fetch(\"/model.bin\"); \
+            "<script type=\"module\">import init, { load_meshes } from \"/viewer/viewer.js\"; const r = fetch(\"model.bin\"); \
              await init(); const b = await r; if (b.ok) load_meshes(new Uint8Array(await b.arrayBuffer()));</script>"
         } else {
             "<script type=\"module\">import init from \"/viewer/viewer.js\"; init();</script>"

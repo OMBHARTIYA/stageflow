@@ -39,6 +39,13 @@ C# and C++; only its Build Tools are needed, and they are installed.
 If a test fails, publishing stops and production keeps its version. If a new version turns out
 badly, **5. Undo the last publish** puts the one before it back.
 
+## Looking at your own IFC file
+
+On the projects page click **View a model**, choose the file and click **Show the model**.
+No other data is needed and nothing is saved. Click a part to see its properties: its
+GlobalId, Name or Tag is what your items file needs to have in a column when you later make
+a project with progress data.
+
 ## Git: save points for your code
 
 Ctrl+S saves a file. A **commit** saves the state of the whole project with a name, and you

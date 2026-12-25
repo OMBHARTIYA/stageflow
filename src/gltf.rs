@@ -350,14 +350,12 @@ fn split_glb(b: &[u8]) -> Result<(Value, Option<Vec<u8>>), Box<dyn Error>> {
 /// Read a .glb or .gltf file: one element per node with triangles, linked by a
 /// key in its extras or its name. Elements carry their bounding box as their one
 /// box (for the SVG views and the page); `Meshes` holds the triangles.
-pub fn read(path: &Path) -> Result<(Model, Meshes), Box<dyn Error>> {
-    let bytes = fs::read(path).map_err(|e| format!("cannot read model {}: {e}", path.display()))?;
-    let (j, bin) = if bytes.starts_with(b"glTF") { split_glb(&bytes)? } else { (serde_json::from_slice(&bytes)?, None) };
+pub fn read_bytes(bytes: &[u8], folder: Option<&Path>) -> Result<(Model, Meshes), Box<dyn Error>> {
+    let (j, bin) = if bytes.starts_with(b"glTF") { split_glb(bytes)? } else { (serde_json::from_slice(bytes).map_err(|_| "this is not a glTF file inside, whatever its name says")?, None) };
     if let Some(req) = j.get("extensionsRequired").and_then(Value::as_array).filter(|r| !r.is_empty()) {
         let names: Vec<&str> = req.iter().filter_map(Value::as_str).collect();
         return Err(format!("this glTF file needs {}, which stageflow can't read (export it again without compression)", names.join(", ")).into());
     }
-    let dir = path.parent().unwrap_or(Path::new("."));
     let mut buffers = Vec::new();
     let mut bin = bin;
     for b in j.get("buffers").and_then(Value::as_array).cloned().unwrap_or_default() {
@@ -369,6 +367,7 @@ pub fn read(path: &Path) -> Result<(Model, Meshes), Box<dyn Error>> {
                 if u.contains("..") || u.contains(':') || u.starts_with('/') || u.starts_with('\\') {
                     return Err(format!("the buffer file {u} is outside the model's folder").into());
                 }
+                let dir = folder.ok_or_else(|| format!("its shapes are in another file, {u}: give the path of the .gltf on this computer instead, or export a .glb"))?;
                 fs::read(dir.join(u)).map_err(|e| format!("cannot read the buffer file {u}: {e}"))?
             }
         };
@@ -511,6 +510,10 @@ pub fn mesh_bin(model: &Model, meshes: &Meshes) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn read(path: &Path) -> Result<(Model, Meshes), Box<dyn Error>> {
+        read_bytes(&fs::read(path)?, path.parent())
+    }
 
     fn element(name: &str, guid: &str, boxes: Vec<[V3; 8]>, glass: Vec<bool>) -> Element {
         Element { kind: "IFCPLATE".into(), guid: guid.into(), name: name.into(), building: "Block A".into(), storey: "Level 2".into(), boxes, glass, mesh: None, props: vec![] }

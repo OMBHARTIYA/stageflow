@@ -43,6 +43,7 @@ mod table;
 mod timeline;
 mod transform;
 mod view3d;
+mod view_web;
 mod visuals;
 mod watch;
 mod web;
