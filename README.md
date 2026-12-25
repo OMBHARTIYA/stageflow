@@ -536,7 +536,7 @@ stageflow/
   projects/   projects made on the setup page: your own data (keep it private)
   samples/    small synthetic files to try the setup page with
   output/     generated data and build results (not committed)
-  docs/       START-HERE.md for working on it, PLAN.md, the milestone plan and log
+  docs/       START-HERE.md for working on it, PLAN.md, the milestone plan and log (kept out of Git)
   .vscode/    the buttons for VS Code
   publish.ps1 makes the finished copy in ../stageflow-app
   viewer/     the 3D viewer crate (Rust -> WebAssembly); viewer/pkg is built by build-viewer.ps1

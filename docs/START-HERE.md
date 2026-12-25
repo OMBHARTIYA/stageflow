@@ -33,11 +33,39 @@ C# and C++; only its Build Tools are needed, and they are installed.
 3. Click in the terminal at the bottom, **Ctrl+C** to stop, then **Ctrl+Shift+B** again.
    A running program keeps the old code until then.
 4. When it looks right: **Terminal > Run Task... > 2. Test**.
-5. When the tests pass: **Terminal > Run Task... > 4. Publish to production**.
-   Close the production window first.
+5. When the tests pass, save the state in Git (next part): **Ctrl+Shift+G**, a few words, **Commit**.
+6. **Terminal > Run Task... > 4. Publish to production**. Close the production window first.
 
 If a test fails, publishing stops and production keeps its version. If a new version turns out
 badly, **5. Undo the last publish** puts the one before it back.
+
+## Git: save points for your code
+
+Ctrl+S saves a file. A **commit** saves the state of the whole project with a name, and you
+can always come back to it, like a save point in a game.
+
+**Make one** when something works, a few times a day:
+
+1. **Ctrl+Shift+G** opens Source Control. "Changes" lists the files you changed.
+2. Click a file to see the old lines (red) beside the new ones (green).
+3. Write what you did in the box, for example `Change the title of the projects page`.
+4. Click **Commit**.
+
+**Go back:**
+
+| You want | Do |
+|---|---|
+| one file as it was at the last save point | Source Control, right-click the file, **Discard Changes** |
+| everything as it was at the last save point | Source Control, the arrow beside "Changes": **Discard All Changes** |
+| to see how a file changed over time | open the file, then **Timeline** at the bottom of the Explorer (Ctrl+Shift+E) |
+| to take back a commit you already made | in the terminal: `git revert HEAD --no-edit`. It adds a new save point that undoes the last one, so nothing is lost |
+
+Discarding throws your unsaved-in-Git changes away for good. When unsure, commit first.
+
+**What Git does not keep** (see `.gitignore`): `projects` (your own data), `docs/PLAN.md`
+(private notes), `target` and `output` (made again by the program). Git is not a backup
+either: the history is in the hidden `.git` folder on this laptop, and nothing is sent to
+GitHub or anywhere else.
 
 ## Your first change
 
