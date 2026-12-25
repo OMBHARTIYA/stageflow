@@ -1,0 +1,49 @@
+{
+  // The buttons of this project: Ctrl+Shift+B runs the first one, and
+  // Terminal > Run Task... lists them all. See docs/START-HERE.md.
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "1. Run (dev)",
+      "detail": "Builds your code and opens it at http://127.0.0.1:3001. Ctrl+C in its terminal stops it.",
+      "type": "shell",
+      "command": "cargo run -- serve --open --port 3001",
+      "group": { "kind": "build", "isDefault": true },
+      "presentation": { "panel": "dedicated", "clear": true, "focus": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "2. Test",
+      "detail": "Runs all the automatic checks.",
+      "type": "shell",
+      "command": "cargo test --workspace",
+      "group": { "kind": "test", "isDefault": true },
+      "presentation": { "panel": "dedicated", "clear": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "3. Rebuild the 3D viewer",
+      "detail": "Only needed after a change in viewer/src.",
+      "type": "shell",
+      "command": "powershell -NoProfile -ExecutionPolicy Bypass -File ./build-viewer.ps1",
+      "presentation": { "panel": "dedicated", "clear": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "4. Publish to production",
+      "detail": "Tests, builds the fast version and copies it to the stageflow-app folder.",
+      "type": "shell",
+      "command": "powershell -NoProfile -ExecutionPolicy Bypass -File ./publish.ps1",
+      "presentation": { "panel": "dedicated", "clear": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "5. Undo the last publish",
+      "detail": "Puts the version before it back in the stageflow-app folder.",
+      "type": "shell",
+      "command": "powershell -NoProfile -ExecutionPolicy Bypass -File ./publish.ps1 -Undo",
+      "presentation": { "panel": "dedicated", "clear": true },
+      "problemMatcher": []
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+# The brackets that hang the façade's panels on the building (milestone 18, synthetic).
+# They are small, so the building is drawn around them as a ghost ([model] context).
+# Make them after the façade:
+#   stageflow generate
+#   stageflow generate --dataset brackets
+name = "Façade brackets (synthetic)"
+
+[files]
+items  = "output/brackets/brackets.csv"
+events = "output/brackets/bracket_log.csv"
+
+[columns]
+item_id = "bracket"
+stage   = "stage"
+date    = "date"
+filters = ["block", "level", "side", "bracket_type", "panel"]
+
+[stages]
+order = ["Ordered", "Checked", "Stored", "On site", "Fitted"]
+done  = "Fitted"
+not_started = "Not started"
+
+# A stage has one colour on both pages, so these are the façade's.
+[stages.colors]
+"Ordered"  = "#7a3fa0"
+"Checked" = "#ee7d22"
+"Stored" = "#2f6fd0"
+
+[kpi]
+stuck_after_days = 21
+as_of = "2026-12-18"
+
+[dashboard]
+breakdown = "level"
+
+[model]
+file          = "output/brackets/brackets.ifc"
+guid_column   = "bracket"
+link_property = "Tag"
+context       = "output/facade/model.ifc"
+
+# The same building on two pages: its panels, and the brackets that hold them.
+[[pages]]
+name   = "Panels"
+config = "facade.toml"
+
+[[pages]]
+name   = "Brackets"
+config = "brackets.toml"

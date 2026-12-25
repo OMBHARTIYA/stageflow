@@ -1,0 +1,55 @@
+# One building (milestone 20, synthetic): an office with eight levels that steps back
+# twice, its façade put up level by level. The first example to open. Make it with:
+#   stageflow generate --dataset office
+name = "Office façade (synthetic)"
+
+[files]
+items  = "output/office/panels.csv"
+events = "output/office/panel_steps.csv"
+issues = "output/office/issues.csv"
+
+[columns]
+item_id = "panel_id"      # same ID column in all three files
+stage   = "step"
+date    = "date"
+filters = ["side", "level", "panel_type", "rack", "kit"]
+
+[stages]
+order = ["Cut", "Built", "Glass in", "Wrapped", "Checked",
+         "Stored", "Picked", "On site", "Fitted"]
+done  = "Fitted"
+not_started = "Not Started"
+
+[issues]
+category = "category"
+opened   = "opened_on"
+closed   = "closed_on"
+
+[kpi]
+stuck_after_days = 14     # an unfinished unit that hasn't moved for 14+ days is "stuck"
+as_of = "2026-12-18"       # the report date; leave out to use the latest event date
+
+[dashboard]
+breakdown = "level"      # the 100% stacked chart shows progress per level
+
+[incremental]
+lookback_days = 3        # build --incremental reloads the last 3 days before the watermark each run
+# store = "output/office/store"   # default: a store folder next to the events file
+
+[model]
+file        = "output/office/model.ifc"   # written by generate; one panel per unit
+guid_column = "model_guid"                # links each unit to its panel's GlobalId
+context     = "output/office/structure.ifc"   # the floors, roofs and lift core, as a ghost
+
+[[tables]]
+name = "QC checks"
+file = "output/office/qc_checks.csv"
+
+# The same building on two pages: its panels, and the brackets that hold them.
+[[pages]]
+name   = "Panels"
+config = "office.toml"
+
+[[pages]]
+name   = "Brackets"
+config = "office_brackets.toml"

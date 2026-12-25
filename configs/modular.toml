@@ -1,0 +1,66 @@
+# Test scene "modular" (milestone 15, synthetic): volumetric housing modules made
+# in a factory and craned onto three terraces. Each table lives somewhere else,
+# as it would in a real company:
+#   - the modules:        an Excel workbook (output/modular/modules.xlsx)
+#   - the stage history:  a PostgreSQL database (scripts/load_modular.sql)
+#   - the inspections:    a web API (stageflow demo-api --dir output/modular --port 3003)
+#   - the snags:          a CSV file with day-first dates
+#   - the 3D model:       IFC, linked by each module's Tag (no GUIDs in the data)
+# Make it with: stageflow generate --dataset modular
+name = "Hillside modular homes (synthetic)"
+
+[connections.factory_db]
+kind = "postgres"
+connect = "host=127.0.0.1 port=5433 user=stageflow password=${STAGEFLOW_PG_PASSWORD} dbname=modular"
+refresh_minutes = 15
+
+[connections.qa_api]
+kind = "api"
+url = "http://127.0.0.1:3003/api"
+records = "data"
+next = "next"
+refresh_minutes = 5
+
+[files]
+items  = "output/modular/modules.xlsx"
+issues = "output/modular/snags.csv"
+
+[from]
+events = { connection = "factory_db", query = "SELECT module, step, completed FROM module_progress ORDER BY progress_id" }
+
+[columns]
+item_id = "Module ref"
+events_item_id = "module"
+stage   = "step"
+date    = "completed"
+filters = ["Terrace", "Floor", "Module type", "Factory bay"]
+
+[stages]
+order = ["Chassis welded", "Walls & roof", "MEP first fix", "Linings", "Finished",
+         "QA passed", "Delivered", "Craned in"]
+done  = "Craned in"
+not_started = "Not started"
+
+[issues]
+category = "Type"
+opened   = "Raised"
+closed   = "Closed"
+item_id  = "Module"
+date_format = "%d/%m/%Y"
+
+[kpi]
+stuck_after_days = 14
+as_of = "2026-12-18"
+
+[dashboard]
+breakdown = "Terrace"
+
+[model]
+file          = "output/modular/modules.ifc"
+guid_column   = "Module ref"
+link_property = "Tag"
+
+[[tables]]
+name = "QA inspections"
+connection = "qa_api"
+query = "/qc_inspections?size=200"

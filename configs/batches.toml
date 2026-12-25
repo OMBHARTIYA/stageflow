@@ -1,0 +1,35 @@
+# stageflow config: manufacturing batches moving from release to dispatch.
+# Same tool, different items, stages and column names.
+name = "Manufacturing batches (synthetic)"
+
+[files]
+items  = "output/batches/batches.csv"
+events = "output/batches/batch_steps.csv"
+issues = "output/batches/batch_defects.csv"
+
+[columns]
+item_id = "batch_no"
+stage   = "step"
+date    = "step_date"
+filters = ["line", "product", "shift"]
+
+[stages]
+order = ["Released", "Mixing", "Production", "Quality check", "Packed", "Dispatched"]
+done  = "Dispatched"
+not_started = "Not released"
+
+[issues]
+category = "defect"
+opened   = "opened"
+closed   = "closed"
+
+[kpi]
+stuck_after_days = 5      # batches move faster, so 5 days without a step is stuck
+as_of = "2026-12-18"
+
+[dashboard]
+breakdown = "product"      # the 100% stacked chart shows progress per product
+
+[incremental]
+lookback_days = 3        # build --incremental reloads the last 3 days before the watermark each run
+# store = "output/batches/store"   # default: a store folder next to the events file

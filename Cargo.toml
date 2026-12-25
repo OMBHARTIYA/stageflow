@@ -1,0 +1,50 @@
+[package]
+name = "stageflow"
+version = "0.2.0"
+edition = "2021"
+description = "Stage-progress analytics for any items moving through ordered stages (synthetic data, AI-assisted coding)"
+
+# Libraries are added one milestone at a time (see the plan), so each new one
+# has a reason Om can explain.
+[dependencies]
+# Milestone 1: synthetic data written to CSV
+serde = { version = "1", features = ["derive"] } # turns a struct into a CSV row (and reads config)
+csv = "1"                                        # reads and writes CSV files
+rand = "0.9"                                     # random numbers for the synthetic data
+chrono = { version = "0.4", features = ["serde"] } # dates
+# Milestone 2: the config file that makes the tool work for any dataset
+toml = "0.8"
+# Milestone 3: Parquet output (typed columns Power BI can load directly)
+arrow-array = "60.2.0"
+arrow-schema = "60.2.0"
+parquet = { version = "60.2.0", default-features = false, features = ["arrow", "snap"] }
+# Milestone 4: the command line
+clap = { version = "4.6.10", features = ["derive"] }
+# Milestone 5: the local web dashboard
+axum = { version = "0.8.9", features = ["multipart"] } # multipart: file uploads on the setup page (milestone 11)
+tokio = { version = "1.54.2", features = ["rt-multi-thread", "net", "time"] } # time: the scheduled refresh (milestone 14)
+# Milestone 8b: the model data the 3D viewer reads, written as JSON
+serde_json = { version = "1.0.157", features = ["preserve_order"] } # preserve_order: API columns keep their order (milestone 14)
+# Milestone 9: a SQLite database as a data source (bundled: SQLite is compiled in, nothing to install)
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+# Milestone 11: Excel files as a data source (the "dates" feature reads Excel date cells)
+calamine = { version = "0.40.0", features = ["dates"] }
+# Milestone 16: CSV files in older encodings (calamine already brings this crate in)
+encoding_rs = "0.8"
+# Milestone 15: the test scenes write an Excel file with real date cells
+rust_xlsxwriter = "0.92"
+# Milestone 14: connectors. A web API (ureq: a small blocking HTTP client),
+# PostgreSQL (postgres, with TLS through Windows' own crypto via native-tls) and
+# SQL Server (tiberius, which runs on tokio; tokio-util adapts its socket).
+ureq = "3"
+postgres = "0.19"
+native-tls = "0.2"
+postgres-native-tls = "0.5"
+tiberius = { version = "0.12", default-features = false, features = ["tds73", "native-tls", "winauth", "chrono"] }
+tokio-util = { version = "0.7", features = ["compat"] }
+# Milestone 24: the viewer's own crate packs the page's data, so both sides share one format
+viewer = { path = "viewer" }
+
+# Milestone 8b: the 3D viewer is its own crate, compiled to WebAssembly for the browser.
+[workspace]
+members = [".", "viewer"]

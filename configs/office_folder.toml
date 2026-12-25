@@ -1,0 +1,47 @@
+# Milestone 23: the office again, with its model from a watched folder. It starts with
+# model.ifc; save or copy a newer one into output/office/incoming (model-v2.ifc, to try
+# it) and the open page shows it by itself, with what changed.
+name = "Office façade, watched folder (synthetic)"
+
+[files]
+items  = "output/office/panels.csv"
+events = "output/office/panel_steps.csv"
+issues = "output/office/issues.csv"
+
+[columns]
+item_id = "panel_id"      # same ID column in all three files
+stage   = "step"
+date    = "date"
+filters = ["side", "level", "panel_type", "rack", "kit"]
+
+[stages]
+order = ["Cut", "Built", "Glass in", "Wrapped", "Checked",
+         "Stored", "Picked", "On site", "Fitted"]
+done  = "Fitted"
+not_started = "Not Started"
+
+[issues]
+category = "category"
+opened   = "opened_on"
+closed   = "closed_on"
+
+[kpi]
+stuck_after_days = 14     # an unfinished unit that hasn't moved for 14+ days is "stuck"
+as_of = "2026-12-18"       # the report date; leave out to use the latest event date
+
+[dashboard]
+breakdown = "level"      # the 100% stacked chart shows progress per level
+
+[incremental]
+lookback_days = 3        # build --incremental reloads the last 3 days before the watermark each run
+# store = "output/office/store"   # default: a store folder next to the events file
+
+[model]
+folder      = "output/office/incoming"    # the latest IFC or glTF file saved here is used
+file        = "output/office/model.ifc"   # what to show until the first one arrives
+guid_column = "model_guid"                # links each unit to its panel's GlobalId
+context     = "output/office/structure.ifc"   # the floors, roofs and lift core, as a ghost
+
+[[tables]]
+name = "QC checks"
+file = "output/office/qc_checks.csv"

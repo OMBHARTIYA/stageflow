@@ -1,0 +1,6 @@
+# Standard Rust on Windows (MSVC). Needs the Visual Studio C++ Build Tools,
+# installed 19 Dec 2026.
+[toolchain]
+channel = "stable-x86_64-pc-windows-msvc"
+# the 3D viewer (viewer/) is also compiled for the browser
+targets = ["wasm32-unknown-unknown"]

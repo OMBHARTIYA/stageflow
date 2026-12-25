@@ -1,0 +1,11 @@
+# What Git leaves alone.
+# made by the build or by `stageflow generate`: can be made again
+/target
+/output
+/viewer/pkg
+/video/build
+/video/*.mp4
+# your own data and private notes: never in the history
+/projects
+/docs/PLAN.md
+.env

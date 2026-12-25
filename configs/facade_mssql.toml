@@ -1,0 +1,49 @@
+# stageflow config: the façade units read from a SQL Server database on this
+# computer only. The database is made from the synthetic files
+# (scripts/load_sqlserver.ps1). It signs in with your Windows account, so there
+# is no password. The certificate is trusted because the server is local.
+name = "Façade units from SQL Server (synthetic)"
+
+[connections.plant_db]
+kind = "sqlserver"
+connect = "server=tcp:127.0.0.1,1433;database=facade;integrated security=true;TrustServerCertificate=true"
+refresh_minutes = 15
+
+[source]
+connection = "plant_db"
+items  = "panels"                                     # a table name...
+events = "SELECT panel_id, step, date FROM panel_steps ORDER BY event_id"   # ...or a query
+issues = "issues"
+
+[columns]
+item_id = "panel_id"
+stage   = "step"
+date    = "date"
+filters = ["block", "level", "panel_type", "rack", "kit"]
+
+[stages]
+order = ["Cut", "Built", "Glass in", "Wrapped", "Checked",
+         "Stored", "Picked", "On site", "Fitted"]
+done  = "Fitted"
+not_started = "Not Started"
+
+[issues]
+category = "category"
+opened   = "opened_on"
+closed   = "closed_on"
+
+[kpi]
+stuck_after_days = 14
+as_of = "2026-12-18"
+
+[dashboard]
+breakdown = "level"
+
+[model]
+file        = "output/facade/model.ifc"
+guid_column = "model_guid"
+
+[[tables]]
+name = "QC checks"
+connection = "plant_db"
+query = "SELECT panel, checked_on, result, minutes FROM qc_checks"

@@ -1,0 +1,50 @@
+# Test scene "factory" (milestone 15, synthetic): a bathroom-pod factory with four
+# lines. Everything comes from one web API, which grows the production steps while
+# it runs (stageflow demo-api --dir output/factory --port 3004 --live pod_steps.done_at).
+# The glTF yard model links each pod by its IFC GlobalId; the six workstations in
+# the same model belong to no data row. Make it with: stageflow generate --dataset factory
+name = "Pod factory (synthetic, live)"
+
+[connections.mes]
+kind = "api"
+url = "http://127.0.0.1:3004/api"
+records = "data"
+next = "next"
+refresh_minutes = 1
+
+[source]
+connection = "mes"
+items  = "/pods?size=500"
+events = "/pod_steps?size=500"
+issues = "/holds?size=500"
+
+[columns]
+item_id = "pod_no"
+stage   = "step"
+date    = "done_at"
+filters = ["line", "customer", "pod_type", "priority"]
+
+[stages]
+order = ["Cut", "Weld", "Paint", "Assemble", "Test", "Ship"]
+done  = "Ship"
+not_started = "Not started"
+
+[issues]
+category = "reason"
+opened   = "put_on"
+closed   = "released"
+
+[kpi]
+stuck_after_days = 10
+
+[dashboard]
+breakdown = "line"
+
+[model]
+file        = "output/factory/factory.glb"
+guid_column = "ifc_guid"
+
+[[tables]]
+name = "Scrap"
+connection = "mes"
+query = "/scrap?size=500"

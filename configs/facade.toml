@@ -1,0 +1,60 @@
+# stageflow config: façade units moving through production to installation.
+# Paths are relative to the folder you run the command from (the project folder).
+name = "Façade units (synthetic)"
+
+[files]
+items  = "output/facade/panels.csv"
+events = "output/facade/panel_steps.csv"
+issues = "output/facade/issues.csv"
+
+[columns]
+item_id = "panel_id"      # same ID column in all three files
+stage   = "step"
+date    = "date"
+filters = ["block", "level", "panel_type", "rack", "kit"]
+
+[stages]
+order = ["Cut", "Built", "Glass in", "Wrapped", "Checked",
+         "Stored", "Picked", "On site", "Fitted"]
+done  = "Fitted"
+not_started = "Not Started"
+
+[issues]
+category = "category"
+opened   = "opened_on"
+closed   = "closed_on"
+
+[kpi]
+stuck_after_days = 14     # an unfinished unit that hasn't moved for 14+ days is "stuck"
+as_of = "2026-12-18"       # the report date; leave out to use the latest event date
+
+[dashboard]
+breakdown = "level"      # the 100% stacked chart shows progress per level
+
+[incremental]
+lookback_days = 3        # build --incremental reloads the last 3 days before the watermark each run
+# store = "output/facade/store"   # default: a store folder next to the events file
+
+[model]
+file        = "output/facade/model.ifc"   # written by generate; one panel per unit
+guid_column = "model_guid"                # links each unit to its panel's GlobalId
+
+# Milestone 13: more tables. Only the file is needed: the link to the units and
+# the date column are found from the values (the QC log names each panel by its
+# mark, the daily output is per block).
+[[tables]]
+name = "QC checks"
+file = "output/facade/qc_checks.csv"
+
+[[tables]]
+name = "Daily output"
+file = "output/facade/daily_output.csv"
+
+# The same building on two pages: its panels, and the brackets that hold them.
+[[pages]]
+name   = "Panels"
+config = "facade.toml"
+
+[[pages]]
+name   = "Brackets"
+config = "brackets.toml"

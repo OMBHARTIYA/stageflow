@@ -1,0 +1,53 @@
+# stageflow config: the façade units read from a web API instead of files.
+# Start the synthetic API first, in its own terminal:
+#   cargo run -- demo-api --live
+# then: cargo run -- serve --config configs/facade_api.toml
+# The API sends each unit's block and level nested under "location", so their
+# columns are named location.block and location.level.
+name = "Façade units from an API (synthetic)"
+
+[connections.plant_api]
+kind = "api"
+url = "http://127.0.0.1:3002/api"
+records = "data"          # the rows are in the answer's "data" list
+next = "next"             # and the next page's address in "next"
+refresh_minutes = 1       # fetch again every minute (the demo's history grows by a day a minute)
+# headers = { Authorization = "Bearer ${PLANT_API_TOKEN}" }   # with demo-api --token; the token stays in an environment variable
+
+[source]
+connection = "plant_api"
+items  = "/panels?size=500"
+events = "/steps?size=500"
+issues = "/issues?size=500"
+
+[columns]
+item_id = "panel_id"
+stage   = "step"
+date    = "date"
+filters = ["location.block", "location.level", "panel_type", "rack"]
+
+[stages]
+order = ["Cut", "Built", "Glass in", "Wrapped", "Checked",
+         "Stored", "Picked", "On site", "Fitted"]
+done  = "Fitted"
+not_started = "Not Started"
+
+[issues]
+category = "category"
+opened   = "opened_on"
+closed   = "closed_on"
+
+[kpi]
+stuck_after_days = 14
+
+[dashboard]
+breakdown = "location.level"
+
+[model]
+file        = "output/facade/model.ifc"
+guid_column = "model_guid"
+
+[[tables]]
+name = "QC checks"
+connection = "plant_api"
+query = "/qc?size=500"

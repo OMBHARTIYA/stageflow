@@ -1,0 +1,40 @@
+# Test scene "steel" (milestone 15, synthetic): the steel frame of a distribution
+# hall, fabricated off site and erected zone by zone. Members and the erection log
+# in a SQLite database, truck deliveries per zone in a CSV file with day-first
+# dates (many members share one zone), and a glTF model whose node names are the
+# members' marks. Make it with: stageflow generate --dataset steel
+name = "Distribution hall steel frame (synthetic)"
+
+[source]
+sqlite = "output/steel/steel.db"
+items  = "members"
+events = "erection_log"
+
+[columns]
+item_id = "mark"
+stage   = "activity"
+date    = "logged"
+filters = ["zone", "member_type", "profile", "gridline"]
+
+[stages]
+order = ["Fabricated", "Blasted & painted", "Delivered", "Erected", "Bolted", "Inspected"]
+done  = "Inspected"
+not_started = "Not started"
+
+[kpi]
+stuck_after_days = 21
+as_of = "2026-12-18"
+
+[dashboard]
+breakdown = "zone"
+
+[model]
+file          = "output/steel/frame.glb"
+guid_column   = "mark"
+link_property = "Name"
+
+[[tables]]
+name = "Deliveries"
+file = "output/steel/deliveries.csv"
+date = "Delivered on"
+date_format = "%d/%m/%Y"

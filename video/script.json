@@ -1,0 +1,14 @@
+[
+ {"id":"hook",   "say":"Imagine you are building a giant toy house, with hundreds of pieces!"},
+ {"id":"trip",   "say":"Every piece goes on a trip. First, it is made. Then, it is painted. Then, it rides on a truck. And then, it goes into its place."},
+ {"id":"ask",    "say":"But soon, everybody is asking. Where is the window? Is the door late? When will we be done?"},
+ {"id":"lists",  "say":"The answers are there. But they are hiding, in long, boring lists."},
+ {"id":"meet",   "say":"So, meet stage flow! Let's call it Flo. Flo reads all the lists, super fast."},
+ {"id":"colour", "say":"Then, Flo colours the house. Light blue is waiting. Blue is on its way. And dark blue is done!"},
+ {"id":"time",   "say":"You can even travel in time! Go back, and see last month. Press play, and watch the house fill up."},
+ {"id":"stuck",  "say":"Uh oh. One piece has not moved for days! Flo shows you which one, so somebody can help."},
+ {"id":"guess",  "say":"Flo also makes a clever guess, about the day you will finish."},
+ {"id":"any",    "say":"And it is not just for houses. Cakes, toys, or parcels. Anything that moves step, by step."},
+ {"id":"real",   "say":"And this is what it really looks like."},
+ {"id":"end",    "say":"No more searching. Just look, and you know. That is stage flow!"}
+]

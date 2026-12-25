@@ -1,0 +1,12 @@
+{
+  // the build folder: large, and nothing in it is edited by hand
+  "files.exclude": { "target": true },
+  "files.watcherExclude": { "**/target/**": true, "**/output/**": true },
+  "search.exclude": { "target": true, "output": true, "Cargo.lock": true },
+  // the editor's own checks don't make "Run (dev)" wait
+  "rust-analyzer.cargo.targetDir": true,
+  // Commit saves all changed files at once
+  "git.enableSmartCommit": true,
+  // no "Publish Branch" button: the history stays on this computer
+  "git.showActionButton": { "commit": true, "publish": false, "sync": false }
+}
