@@ -1049,7 +1049,7 @@ fn viewer_section(title: &str, sub: &str, key: &str, blocks: &str, json: &str, m
           <div id=\"v3cube\" class=\"v3cube\" aria-label=\"View cube\"><button type=\"button\" data-cmd=\"top\"></button><button type=\"button\" data-cmd=\"south\"></button>\
            <button type=\"button\" data-cmd=\"north\"></button><button type=\"button\" data-cmd=\"east\"></button><button type=\"button\" data-cmd=\"west\"></button></div>\
           <div id=\"v3fallback\" class=\"v3fallback\">Starting the 3D viewer… If this stays, the browser could not start it (it needs WebGL2).</div>\
-          <details class=\"v3help\"><summary>How to move around</summary><p>Drag to turn · right-drag or Shift+drag to pan · scroll to zoom<br>Click an element to select it, Ctrl+click to add, Esc to clear<br>\
+          <details class=\"v3help\"><summary>How to move around</summary><p>Drag to turn · right-drag or Shift+drag to pan · scroll to zoom to the mouse<br>Click an element to select it, Ctrl+click to add, Esc to clear<br>\
            Double-click to fly to it · click a face of the cube to look from that side</p></details>\
           <button type=\"button\" class=\"v3open\" data-win=\"open\" data-fill title=\"The model alone, with every control around it\">Full screen</button></div>\
           <aside id=\"v3props\" class=\"v3props\"></aside></div>\

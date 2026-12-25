@@ -852,6 +852,16 @@ impl Scene {
         s.mode == Mode::XRay && !s.is_selected(i)
     }
 
+    /// The point the wheel zooms to: what is under the mouse (its ray); with the mouse beside
+    /// the model, what is in the middle of the picture, so that zooming never leads into
+    /// empty space.
+    pub fn zoom_point(&self, s: &State, cam: &crate::math::Camera, mouse: (V3, V3)) -> V3 {
+        [mouse, cam.ray(0.0, 0.0, 1.0)]
+            .into_iter()
+            .find_map(|(o, d)| self.hit(s, o, d, true).map(|(t, _)| add(o, scale(d, t))))
+            .unwrap_or(cam.target)
+    }
+
     /// How much stands in the way of looking at element `i`: solid elements in front of its
     /// middle, and ones so close to the camera that they fill a good part of the picture.
     fn in_the_way(&self, s: &State, cam: &crate::math::Camera, i: usize) -> usize {
@@ -1378,6 +1388,26 @@ mod tests {
         // never thinner than a fiftieth, even with its sides pushed past each other
         let [lo, hi] = sc.section([0.9; 3], [0.1; 3]);
         assert!((0..3).all(|k| hi[k] > lo[k]));
+    }
+
+    #[test]
+    fn the_wheel_zooms_to_the_part_under_the_mouse_or_else_to_the_middle() {
+        let sc = Scene::new(Data { elements: vec![el("1", "A", 0.0, 2), el("2", "A", 6.0, 2)], select: None, inset: 0.0, colour_by: None, stages: vec![] });
+        let s = sc.initial_state();
+        let mid = |i: usize| { let (lo, hi) = bounds(&sc.els[i].boxes); scale(add(lo, hi), 0.5) };
+        let cam = crate::math::Camera { target: mid(0), yaw: 0.0, pitch: 0.0, dist: 30.0, ortho: false };
+        let (x, y) = cam.view_proj(1.0).project(mid(1));
+        let y1 = |p: V3| p[1]; // looking north: how deep the point lies
+        // the second part, on its near face
+        let p = sc.zoom_point(&s, &cam, cam.ray(x, y, 1.0));
+        assert!((p[0] - mid(1)[0]).abs() < 0.1 && y1(p) < y1(mid(1)), "{p:?}");
+        // beside both: the part in the middle of the picture
+        let sky = cam.ray(0.0, 0.95, 1.0);
+        let p = sc.zoom_point(&s, &cam, sky);
+        assert!((p[0] - mid(0)[0]).abs() < 1e-3 && y1(p) < y1(mid(0)), "{p:?}");
+        // nothing there either: what the camera looks at
+        let away = crate::math::Camera { target: [500.0, 0.0, 0.0], ..cam };
+        assert_eq!(sc.zoom_point(&s, &away, away.ray(0.0, 0.0, 1.0)), away.target);
     }
 
     #[test]

@@ -109,7 +109,7 @@ impl Camera {
     }
     pub fn view_proj(&self, aspect: f32) -> Mat4 {
         let near = (self.dist * 0.01).max(0.05);
-        let far = self.dist * 20.0 + 500.0;
+        let far = self.dist * 20.0 + 5000.0; // close to one building, the rest of a wide site still shows
         let proj = if self.ortho {
             let h = self.half_height();
             ortho(h * aspect, h, near, far)
@@ -140,6 +140,25 @@ impl Camera {
         let (r, u, _) = self.basis();
         let k = 2.0 * self.half_height() / height_px.max(1.0);
         self.target = add(self.target, add(scale(r, -dx_px * k), scale(u, dy_px * k)));
+    }
+    /// Zoom in (`k` below 1) or out, keeping the point `p` where it is in the picture: the
+    /// camera moves towards what is under the mouse, and stops just before it. From then on
+    /// it also turns around that depth, instead of a point that may hang in the air.
+    pub fn zoom_at(&mut self, p: V3, k: f32, farthest: f32) {
+        const NEAREST: f32 = 0.5;
+        let f = self.forward();
+        let depth = dot(sub(p, self.eye()), f);
+        // the target slides along the line of sight to the depth of `p`: the picture stays the same
+        if depth > 0.0 {
+            self.target = add(self.target, scale(f, depth - self.dist));
+            if !self.ortho {
+                self.dist = depth;
+            }
+        }
+        let now = self.dist * k;
+        let now = if k < 1.0 { now.max(NEAREST.min(self.dist)) } else { now.min(farthest.max(self.dist)) };
+        self.target = add(p, scale(sub(self.target, p), now / self.dist));
+        self.dist = now;
     }
     /// Look at a box (min, max corner) so it fills most of the picture.
     /// Start from the sphere around the box, then move in until the box's
@@ -272,6 +291,27 @@ mod tests {
         // a ray far to the side misses
         let (o, d) = cam.ray(0.9, 0.0, 1.5);
         assert!(ray_box(o, d, &b).is_none());
+    }
+
+    #[test]
+    fn zooming_keeps_the_point_under_the_mouse_and_never_passes_it() {
+        for ortho in [false, true] {
+            // the target hangs in the air above a wide site; the mouse is on the ground, off to the side
+            let start = Camera { target: [0.0, 0.0, 40.0], yaw: 0.6, pitch: 0.5, dist: 300.0, ortho };
+            let p = [60.0, 20.0, 0.0];
+            let (x, y) = start.view_proj(1.6).project(p);
+            let mut cam = start;
+            for step in 0..80 {
+                cam.zoom_at(p, 0.8, 2000.0);
+                let (a, b) = cam.view_proj(1.6).project_front(p).expect("still in front of the camera");
+                assert!((a - x).abs() < 0.01 && (b - y).abs() < 0.01, "{ortho} step {step}: {a},{b} for {x},{y}");
+            }
+            assert!((cam.dist - 0.5).abs() < 1e-3, "{}", cam.dist);
+            for _ in 0..80 {
+                cam.zoom_at(p, 1.25, 2000.0);
+            }
+            assert!((cam.dist - 2000.0).abs() < 1.0, "{}", cam.dist);
+        }
     }
 
     #[test]

@@ -632,6 +632,26 @@ impl App {
         self.read_section();
     }
 
+    /// The wheel: towards (or away from) what is under the mouse.
+    fn zoom(&mut self, x: i32, y: i32, k: f32) {
+        let (w, h) = (self.canvas.client_width().max(1) as f32, self.canvas.client_height().max(1) as f32);
+        let ray = self.cam.ray(2.0 * x as f32 / w - 1.0, 1.0 - 2.0 * y as f32 / h, self.aspect());
+        let to = self.scene.zoom_point(&self.state, &self.cam, ray);
+        let size = math::length(math::sub(self.scene.hi, self.scene.lo));
+        self.cam.zoom_at(to, k, (size * 10.0).max(2000.0));
+        if self.drag.is_none() {
+            // the mouse stands still but the picture moved under it
+            if self.measure.on {
+                self.catch(x, y);
+            } else {
+                let hit = self.pick_at(x, y);
+                self.hover(hit);
+                self.show_tip(x, y);
+            }
+        }
+        self.draw();
+    }
+
     /// The element under the mouse (offset in CSS pixels from the canvas corner).
     fn pick_at(&self, x: i32, y: i32) -> Option<usize> {
         let (w, h) = (self.canvas.client_width().max(1) as f32, self.canvas.client_height().max(1) as f32);
@@ -1136,8 +1156,7 @@ fn mouse(app: &Shared, window: &web_sys::Window) -> Result<(), JsValue> {
         e.prevent_default();
         let mut app = a.borrow_mut();
         let k = (e.delta_y() as f32 * 0.0015).exp();
-        app.cam.dist = (app.cam.dist * k).clamp(2.0, 2000.0);
-        app.draw();
+        app.zoom(e.offset_x(), e.offset_y(), k);
     });
     let opts = AddEventListenerOptions::new();
     opts.set_passive(false);

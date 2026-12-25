@@ -15,7 +15,7 @@ It started as a Rust rebuild of a Power BI unit-progress report, made general so
 Needs Rust (`rustup`, `cargo`) and, on Windows, the Visual Studio C++ Build Tools. In this folder:
 
 ```
-cargo test --workspace                             # run the checks (121 + 37 for the 3D viewer)
+cargo test --workspace                             # run the checks (121 + 39 for the 3D viewer)
 
 cargo run -- generate --dataset office             # one building: 308 façade panels, floors, brackets -> output/office
 cargo run -- serve --config configs/office.toml    # start here: dashboard at http://127.0.0.1:3000
@@ -432,7 +432,7 @@ Once `build-viewer.ps1` has run, the 3D card becomes a viewer you can turn, like
 |---|---|
 | Turn the model | drag with the left button |
 | Pan | right-drag, or Shift + drag |
-| Zoom | mouse wheel |
+| Zoom | mouse wheel: towards what is under the mouse, or the middle of the picture when that is empty |
 | Select a panel | click it: the side panel shows its name, block, level, stage and every column of its row, with a link to its item page. Its name stays pinned above it |
 | Select more | Ctrl+click adds or removes a panel; the side panel then shows the values they share. Esc clears |
 | Select by value | click a value in the side panel (say block `A`) to select every panel with it; Ctrl+click adds |
@@ -564,7 +564,7 @@ stageflow/
 - Milestone 14 (stage 3: connectors): web APIs (JSON, paging, headers), PostgreSQL and SQL Server, secrets from environment variables, cached copies with scheduled and manual refresh, and a synthetic API to try it on. Done (PostgreSQL and SQL Server tried on local servers).
 - Milestone 13 (stage 2: data model): more tables linked by matching values, per-item measures on the model, and a model link by any element property. Done.
 - Milestone 12 (stage 1 of the studio): one-screen studio with a data pane, the model, KPIs and charts, and a timeline that replays progress on the model day by day. Done.
-- Milestone 26: "View a model" in the browser; a published copy uses its own 3D viewer files; a part that fills the picture (the ground) no longer flashes under the mouse. Done.
+- Milestone 26: "View a model" in the browser; a published copy uses its own 3D viewer files; a part that fills the picture (the ground) no longer flashes under the mouse; the wheel zooms to the mouse. Done.
 - Milestone 25: easier to start and to work on: practice files, a better stage order guess, VS Code tasks, a published copy. Done.
 - Milestone 24: large projects open about ten times faster. Done.
 - Milestone 23: the watched folder. Done.
