@@ -321,6 +321,10 @@ impl App {
     /// colour, so only they are written again.
     fn hover(&mut self, now: Option<usize>) {
         let before = std::mem::replace(&mut self.state.hover, now);
+        if let Some(i) = now {
+            let view = self.cam.view_proj(self.aspect());
+            self.state.hover_calm = scene::hover_calm(&self.scene.els[i].boxes, |p| view.project_front(p));
+        }
         let changed: Vec<(usize, scene::Mesh)> = [before, now].into_iter().flatten().map(|i| (i, self.scene.mesh_of(&self.state, &self.palette, Some(i)))).collect();
         if changed.iter().any(|(i, m)| self.spans.get(*i).is_none_or(|s| [s[1] - s[0], s[3] - s[2]] != [m.tris.len(), m.lines.len()])) {
             return self.rebuild();

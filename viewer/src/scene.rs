@@ -268,6 +268,9 @@ pub struct State {
     /// Show the lowest `cut` levels (levels.len() = all of them).
     pub cut: usize,
     pub hover: Option<usize>,
+    /// How much of the hovered element's lighter colour to leave out: 0 = none of it, 1 = all.
+    /// See `hover_calm`.
+    pub hover_calm: f32,
     /// Selected elements; the last one is the "current" one (properties, label, focus).
     pub selected: Vec<usize>,
     pub colouring: Option<Colouring>,
@@ -329,6 +332,23 @@ pub fn bounds(boxes: &[[V3; 8]]) -> (V3, V3) {
         }
     }
     (lo, hi)
+}
+
+/// A small part under the mouse turns lighter. One that fills much of the picture (the ground,
+/// a wall seen close up) must not: the whole view would flash each time the mouse crosses its
+/// edge. From 0 (small on the screen, full effect) to 1 (large, only its lines change).
+/// `to_screen` gives a point's place in the picture, -1 to 1; None = behind the camera.
+pub fn hover_calm(boxes: &[[V3; 8]], to_screen: impl Fn(V3) -> Option<(f32, f32)>) -> f32 {
+    let (lo, hi) = bounds(boxes);
+    let (mut a, mut b) = ([1.0f32; 2], [-1.0f32; 2]);
+    for p in cuboid(lo, hi) {
+        let Some((x, y)) = to_screen(p) else { return 1.0 };
+        for (k, v) in [x.clamp(-1.0, 1.0), y.clamp(-1.0, 1.0)].into_iter().enumerate() {
+            (a[k], b[k]) = (a[k].min(v), b[k].max(v));
+        }
+    }
+    let share = (b[0] - a[0]).max(0.0) * (b[1] - a[1]).max(0.0) / 4.0;
+    ((share - 0.05) / 0.10).clamp(0.0, 1.0)
 }
 
 impl Scene {
@@ -474,10 +494,11 @@ impl Scene {
         if s.is_selected(i) {
             return ([1.0; 3], 0.95, 1.0);
         }
-        let k = if s.hover == Some(i) { 2.0 } else { 1.0 };
+        let hovered = s.hover == Some(i);
+        let k = if hovered { 2.0 - s.hover_calm } else { 1.0 };
         if self.ghosted(s, i) {
             let (fill, edge) = if e.group == 0 && s.only.is_none() { (0.012, 0.20) } else { (0.005, 0.07) };
-            return (HOLO_COMING, fill * k, edge * k);
+            return (HOLO_COMING, fill * k, if hovered { edge * 2.0 } else { edge });
         }
         let c = if s.colouring.is_some() || s.only.is_some() {
             neon(self.colour_of(s, p, i))
@@ -517,7 +538,7 @@ impl Scene {
                 let with = |a: f32| [c[0], c[1], c[2], a];
                 // a block's faces cover what is behind them; its glass is darker
                 let face = |glass: bool| {
-                    let k = if s.hover == Some(i) { 1.0 } else { 0.72 } * if glass && !s.is_selected(i) { 0.55 } else { 1.0 };
+                    let k = if s.hover == Some(i) { 1.0 - 0.28 * s.hover_calm } else { 0.72 } * if glass && !s.is_selected(i) { 0.55 } else { 1.0 };
                     if solid { [c[0] * k, c[1] * k, c[2] * k, 1.0] } else { with(fill) }
                 };
                 if !e.tris.is_empty() {
@@ -934,9 +955,11 @@ impl Scene {
                 if pass && staged && s.mode != Mode::XRay && !s.is_selected(i) {
                     base = p.groups[GHOST as usize]; // a project's ghosts are grey: colour is for what is shown
                 }
-                let mut c = base;
+                // lighter while hovered: its lines always, its faces unless it fills the picture
+                let (mut c, mut line_of) = (base, base);
                 if s.hover == Some(i) && !s.is_selected(i) {
-                    c = [c[0] * 0.6 + 0.4, c[1] * 0.6 + 0.4, c[2] * 0.6 + 0.4]; // lighter while hovered
+                    c = lighten(base, 0.4 * (1.0 - s.hover_calm));
+                    line_of = lighten(base, 0.4);
                 }
                 // a project's ghosts are only a hint, so that the coloured parts stand out;
                 // what has yet to start shows a little more than what is not looked at
@@ -950,9 +973,9 @@ impl Scene {
                 // there (the shader reads an alpha below zero that way)
                 let small = (0..3).all(|k| hi[k] - lo[k] < 1.5);
                 let line = match (staged, small) {
-                    (true, false) => dark_edge(c),
-                    (true, true) => { let d = dark_edge(c); [d[0], d[1], d[2], -d[3]] }
-                    _ => soft_edge(c),
+                    (true, false) => dark_edge(line_of),
+                    (true, true) => { let d = dark_edge(line_of); [d[0], d[1], d[2], -d[3]] }
+                    _ => soft_edge(line_of),
                 };
                 if !self.els[i].tris.is_empty() {
                     m.add_mesh(&self.els[i], c, pass, wire, ghost_fill, [base[0], base[1], base[2], ghost_edge], line);
@@ -1355,6 +1378,23 @@ mod tests {
         // never thinner than a fiftieth, even with its sides pushed past each other
         let [lo, hi] = sc.section([0.9; 3], [0.1; 3]);
         assert!((0..3).all(|k| hi[k] > lo[k]));
+    }
+
+    #[test]
+    fn a_part_that_fills_the_picture_does_not_flash_when_hovered() {
+        let flat = |p: V3| Some((p[0], p[2])); // seen from the south, 2 units wide and high
+        let calm = |w: f32, h: f32| hover_calm(&[cuboid([0.0; 3], [w, 0.1, h])], flat);
+        assert_eq!((calm(0.2, 0.3), calm(1.0, 1.0)), (0.0, 1.0));
+        assert!(calm(0.4, 1.0) > 0.4 && calm(0.4, 1.0) < 0.6, "between the two it fades");
+        assert_eq!(calm(0.4, 90.0), calm(0.4, 1.0), "what is outside the picture does not count");
+        assert_eq!(hover_calm(&[cuboid([0.0; 3], [0.1; 3])], |_| None), 1.0);
+        // the large one keeps its colour; a small one turns lighter
+        let sc = Scene::new(Data { elements: vec![el("1", "A", 0.0, 2)], select: None, inset: 0.0, colour_by: None, stages: vec![] });
+        for mode in [Mode::Shaded, Mode::Hologram] {
+            let still = State { mode, ..sc.initial_state() };
+            let at = |hover_calm: f32| sc.mesh(&State { hover: Some(0), hover_calm, ..still.clone() }, &palette()).tris;
+            assert!(at(1.0) == sc.mesh(&still, &palette()).tris && at(0.0) != at(1.0), "{mode:?}");
+        }
     }
 
     #[test]
