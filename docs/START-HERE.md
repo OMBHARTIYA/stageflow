@@ -104,3 +104,4 @@ GitHub or anywhere else.
 | `Is stageflow already running?` | the same: stop the other one |
 | the page looks unchanged | save, stop and start again, then reload the page (F5) |
 | "the production stageflow is running" | close its window, then publish again |
+| `LNK1104: cannot open file ... stageflow.exe` | a stageflow started from that folder still runs: Ctrl+C in its terminal |

@@ -28,6 +28,12 @@ if ($Undo) {
     exit 0
 }
 
+# the same for the fast version in this folder, which is about to be built again
+foreach ($f in Get-ChildItem "target\release\stageflow.exe", "target\release\build\stageflow\*\out\stageflow.exe" -ErrorAction SilentlyContinue) {
+    try { [IO.File]::Open($f.FullName, "Open", "ReadWrite", "None").Close() }
+    catch { Stop-Here "a stageflow started from target\release is still running. Press Ctrl+C in its terminal (or close it), then try again." }
+}
+
 Write-Host "1 of 3  Testing..." -ForegroundColor Cyan
 cargo test --workspace
 if ($LASTEXITCODE -ne 0) { Stop-Here "a test failed. Production keeps its version." }

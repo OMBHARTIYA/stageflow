@@ -137,6 +137,7 @@ mod tests {
         assert!(why(Given { path: "\"C:\\nowhere\\a.ifc\"".into(), upload: None }).contains("no such file"));
         assert!(read(up("notes.ifc", b"just some text")).is_err());
         assert!(read(up("notes.glb", b"glTF")).is_err());
+        assert!(why(up("notes.glb", b"just some text")).contains("not a glTF file"));
         // an uploaded .gltf comes without the .bin file it points to
         let parts = br#"{"asset":{"version":"2.0"},"buffers":[{"uri":"shape.bin","byteLength":4}]}"#;
         assert!(why(up("scene.gltf", parts)).contains("path"), "it says to give the path instead");
