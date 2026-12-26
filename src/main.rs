@@ -62,8 +62,9 @@ use table::Table;
 #[derive(Parser)]
 #[command(name = "stageflow", version, about = "Progress of items moving through ordered stages")]
 struct Cli {
+    /// Without one (a double-click on the program) the projects page opens in the browser
     #[command(subcommand)]
-    command: Command,
+    command: Option<Command>,
 }
 
 #[derive(Subcommand)]
@@ -182,7 +183,8 @@ enum Dataset {
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
-    let result = match cli.command {
+    let Some(command) = cli.command else { return double_clicked() };
+    let result = match command {
         Command::Generate { dataset, count, seed, out, until } => run_generate(dataset, count, seed, out, until),
         Command::Build { config, out, filters, incremental, refresh, full_refresh } => {
             if refresh {
@@ -206,6 +208,24 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// Started with no command at all, as a double-click does: open the projects page. The
+/// window belongs to the program then, so after an error it waits, or nobody could read it.
+fn double_clicked() -> ExitCode {
+    // the projects and examples are the ones beside the program, wherever it was started from
+    if let Some(home) = std::env::current_exe().ok().and_then(|e| Some(e.parent()?.to_path_buf())).filter(|d| d.join("configs").is_dir()) {
+        let _ = std::env::set_current_dir(home);
+    }
+    println!("Starting stageflow. Your browser opens by itself.");
+    println!("Keep this window open while you work; close it to stop. (stageflow --help lists the commands.)\n");
+    let Err(e) = web::serve(None, 3000, true) else { return ExitCode::SUCCESS };
+    eprintln!("Error: {e}");
+    if std::io::IsTerminal::is_terminal(&std::io::stdin()) {
+        eprintln!("Press Enter to close this window.");
+        let _ = std::io::stdin().read_line(&mut String::new());
+    }
+    ExitCode::FAILURE
 }
 
 fn run_generate(dataset: Dataset, count: Option<u32>, seed: u64, out: Option<PathBuf>, until: Option<NaiveDate>) -> Result<(), Box<dyn Error>> {
