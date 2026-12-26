@@ -9,3 +9,5 @@
 /projects
 /docs/PLAN.md
 .env
+# the installer: made again by make_installer.ps1
+/dist

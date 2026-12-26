@@ -1,0 +1,4 @@
+# Build Microsoft's C runtime into the program, so stageflow.exe also starts on a computer
+# that has never had it installed (it would ask for VCRUNTIME140.dll there).
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

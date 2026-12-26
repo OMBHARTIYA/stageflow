@@ -39,6 +39,15 @@ C# and C++; only its Build Tools are needed, and they are installed.
 If a test fails, publishing stops and production keeps its version. If a new version turns out
 badly, **5. Undo the last publish** puts the one before it back.
 
+## Giving stageflow to somebody else
+
+1. For a new version, raise `version` in `Cargo.toml` (0.2.0 → 0.3.0).
+2. In the terminal: `.\make_installer.ps1`. The setup file appears in the `dist` folder.
+3. Give them that one file. They double-click it; they need no Rust and no VS Code.
+4. Windows may say "Windows protected your PC", because the file has no paid signature: **More info**, then **Run anyway**.
+
+The same file on your own computer updates your installed stageflow. Your projects stay.
+
 ## Looking at your own IFC file
 
 On the projects page click **View a model**, choose the file and click **Show the model**.

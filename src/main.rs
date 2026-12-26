@@ -219,7 +219,7 @@ fn double_clicked() -> ExitCode {
     }
     println!("Starting stageflow. Your browser opens by itself.");
     println!("Keep this window open while you work; close it to stop. (stageflow --help lists the commands.)\n");
-    let Err(e) = web::serve(None, 3000, true) else { return ExitCode::SUCCESS };
+    let Err(e) = web::serve(None, web::usable_port(3000), true) else { return ExitCode::SUCCESS };
     eprintln!("Error: {e}");
     if std::io::IsTerminal::is_terminal(&std::io::stdin()) {
         eprintln!("Press Enter to close this window.");

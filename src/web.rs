@@ -162,6 +162,14 @@ fn already_running(port: u16) -> bool {
     ask().is_ok_and(|t| t.contains("<title>stageflow projects"))
 }
 
+/// The first port from `from` on where stageflow runs already or that nothing uses: on
+/// somebody else's computer another program may well sit on 3000. After ten, `from` itself,
+/// so that starting there says what is wrong.
+pub fn usable_port(from: u16) -> u16 {
+    let free = |p: u16| std::net::TcpListener::bind(("127.0.0.1", p)).is_ok();
+    (from..from.saturating_add(10)).find(|&p| free(p) || already_running(p)).unwrap_or(from)
+}
+
 /// Open an address in the usual browser. If that fails, the address is on screen.
 fn open_browser(url: &str) {
     let mut c = if cfg!(windows) {
@@ -1370,6 +1378,17 @@ button.quiet{background:var(--surface-1);color:var(--text-primary);border-color:
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_port_another_program_uses_is_passed_over() {
+        // a program that is not stageflow: it hangs up on everybody who asks
+        let other = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let taken = other.local_addr().unwrap().port();
+        std::thread::spawn(move || other.incoming().for_each(drop));
+        let p = usable_port(taken);
+        assert!(p > taken && p < taken + 10, "{p} instead of {taken}");
+        assert_eq!(usable_port(p), p, "a free one is taken as it is");
+    }
 
     fn pairs(p: &[(&str, &str)]) -> Vec<(String, String)> {
         p.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect()

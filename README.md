@@ -15,7 +15,7 @@ It started as a Rust rebuild of a Power BI unit-progress report, made general so
 Needs Rust (`rustup`, `cargo`) and, on Windows, the Visual Studio C++ Build Tools. In this folder:
 
 ```
-cargo test --workspace                             # run the checks (121 + 40 for the 3D viewer)
+cargo test --workspace                             # run the checks (122 + 40 for the 3D viewer)
 
 cargo run -- generate --dataset office             # one building: 308 façade panels, floors, brackets -> output/office
 cargo run -- serve --config configs/office.toml    # start here: dashboard at http://127.0.0.1:3000
@@ -541,11 +541,19 @@ stageflow/
   docs/       START-HERE.md for working on it, PLAN.md, the milestone plan and log (kept out of Git)
   .vscode/    the buttons for VS Code
   publish.ps1 makes the finished copy in ../stageflow-app
+  make_installer.ps1  makes one setup file to give to other people (installer/ has its recipe)
   viewer/     the 3D viewer crate (Rust -> WebAssembly); viewer/pkg is built by build-viewer.ps1
 ```
 
+## An installer for other people
+
+`.\make_installer.ps1` tests, builds and packs `dist\stageflow-setup-<version>.exe` (about 8 MB) with [Inno Setup 6](https://jrsoftware.org/isinfo.php). It installs for one Windows user without an administrator password, adds the icons and an entry under installed apps, updates an older version, and keeps the user's `projects` folder when it is removed. The examples are made fresh, and `projects` is never packed. `installer\try.ps1` tries all of that in a folder of its own (on a computer where stageflow is not installed).
+
+The program needs nothing else on the other computer: Microsoft's C runtime is built in (`.cargo/config.toml`), and when port 3000 is taken by another program it uses the next free one. The licences of the open-source parts go along as `THIRD-PARTY.txt`. The setup file is not signed, so Windows warns about an unknown publisher.
+
 ## Status
 
+- Milestone 27: an installer to give to other people. Done.
 - Milestone 0: stage list as a Rust `enum`. Done.
 - Milestone 1: synthetic data generator. Done.
 - Milestone 2: config file, generic tables, current stage per item, two datasets. Done.
