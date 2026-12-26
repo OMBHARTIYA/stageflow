@@ -118,6 +118,11 @@ impl Camera {
         };
         proj.mul(&look_at(self.eye(), self.target, [0.0, 0.0, 1.0]))
     }
+    /// How many pixels a metre takes, one metre from the camera (without perspective:
+    /// anywhere), in a picture this many pixels high.
+    pub fn px_per_m(&self, height: f32) -> f32 {
+        height / 2.0 / if self.ortho { self.half_height() } else { (FOV / 2.0).tan() }
+    }
     /// The ray under the mouse: (start, direction). `x`, `y` from -1 to 1, y up.
     pub fn ray(&self, x: f32, y: f32, aspect: f32) -> (V3, V3) {
         let (r, u, f) = self.basis();

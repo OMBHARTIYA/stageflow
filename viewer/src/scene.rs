@@ -130,6 +130,27 @@ pub fn feature_edges(tris: &[[V3; 3]]) -> Vec<f32> {
     out
 }
 
+/// How far apart an element's drawn edges are, in metres: its surface divided by the length
+/// of its edges. A wall has metres between them, a railing centimetres. The first is for all
+/// its edges, the second for the outline box a ghost gets.
+fn edge_gaps(e: &El) -> [f32; 2] {
+    let len = |v: V3| dot(v, v).sqrt();
+    let face = |b: &[V3; 8]| FACES.iter().map(|f| len(cross(sub(b[f[1]], b[f[0]]), sub(b[f[3]], b[f[0]])))).sum::<f32>();
+    let edge = |b: &[V3; 8]| EDGES.iter().map(|&(a, z)| len(sub(b[z], b[a]))).sum::<f32>();
+    let at = |v: &[f32], k: usize| [v[k], v[k + 1], v[k + 2]];
+    let (area, long) = if e.tris.is_empty() {
+        let drawn = |k: usize| e.boxes.len() == 1 || !e.glass.get(k).copied().unwrap_or(false);
+        (e.boxes.iter().map(face).sum(), e.boxes.iter().enumerate().filter(|(k, _)| drawn(*k)).map(|(_, b)| edge(b)).sum())
+    } else {
+        let tri = |t: &[f32]| len(cross(sub(at(t, 6), at(t, 0)), sub(at(t, 12), at(t, 0)))) / 2.0;
+        (e.tris.chunks_exact(18).map(tri).sum::<f32>(), e.edges.chunks_exact(6).map(|q| len(sub(at(q, 3), at(q, 0)))).sum::<f32>())
+    };
+    let (lo, hi) = bounds(&e.boxes);
+    let around = cuboid(lo, hi);
+    // never 0, which would mean "don't fade"
+    [(area, long), (face(&around), edge(&around))].map(|(a, l)| (a / l.max(1e-6)).clamp(1e-4, 1e4))
+}
+
 pub const GHOST: u8 = 3;
 
 /// Colours (red, green, blue, 0-1) read from the page's CSS, so light and dark mode match the dashboard.
@@ -173,10 +194,13 @@ pub const HOLO_COMING: [f32; 3] = [0.13, 0.45, 0.85];
 /// "Changed long ago": nothing left to animate.
 pub const LONG_AGO: f32 = -1000.0;
 
-/// The same hue as light instead of paint: as bright as it gets, with a little white.
+/// The same hue as light instead of paint: as bright as it gets, with a little white. A
+/// grey has no hue: it becomes a calm steel blue, as white means "selected" here.
 pub fn neon(c: [f32; 3]) -> [f32; 3] {
     let m = c[0].max(c[1]).max(c[2]).max(0.05);
-    lighten([c[0] / m, c[1] / m, c[2] / m], 0.15)
+    let hue = ((m - c[0].min(c[1]).min(c[2])) / m / 0.35).clamp(0.0, 1.0);
+    let bright = lighten([c[0] / m, c[1] / m, c[2] / m], 0.15);
+    [0, 1, 2].map(|k| bright[k] * hue + [0.50, 0.60, 0.69][k] * (1.0 - hue))
 }
 
 /// "Colour by" a column: each element gets the colour of its value.
@@ -253,6 +277,8 @@ pub struct Scene {
     /// When each element last moved on a step, in the viewer's seconds, and whether it
     /// flies in (it got done) or only lights up (it was started).
     pub moved: Vec<(f32, bool)>,
+    /// How far apart each element's edges are, see `edge_gaps`.
+    gaps: Vec<[f32; 2]>,
     /// Each stage's colour; empty for a model on its own.
     pub stage_colours: std::collections::HashMap<String, [f32; 3]>,
     /// The box around the whole model (for the ground grid).
@@ -409,7 +435,7 @@ impl Scene {
         let all: Vec<[V3; 8]> = data.elements.iter().flat_map(|e| e.boxes.clone()).collect();
         let (lo, hi) = if all.is_empty() { ([0.0; 3], [0.0; 3]) } else { bounds(&all) };
         let stage_colours = data.stages.iter().filter_map(|(n, c)| Some((n.clone(), hex(c)?))).collect();
-        Scene { moved: vec![(LONG_AGO, false); data.elements.len()], els: data.elements, buildings, levels, level_of, inset: data.inset, stage_colours, lo, hi }
+        Scene { gaps: data.elements.iter().map(edge_gaps).collect(), moved: vec![(LONG_AGO, false); data.elements.len()], els: data.elements, buildings, levels, level_of, inset: data.inset, stage_colours, lo, hi }
     }
 
     /// Put in a glTF model's triangles, sent by the dashboard as "SFM1": the element
@@ -497,7 +523,7 @@ impl Scene {
         let hovered = s.hover == Some(i);
         let k = if hovered { 2.0 - s.hover_calm } else { 1.0 };
         if self.ghosted(s, i) {
-            let (fill, edge) = if e.group == 0 && s.only.is_none() { (0.012, 0.20) } else { (0.005, 0.07) };
+            let (fill, edge) = if e.group == 0 && s.only.is_none() { (0.24, 0.45) } else { (0.03, 0.08) };
             return (HOLO_COMING, fill * k, if hovered { edge * 2.0 } else { edge });
         }
         let c = if s.colouring.is_some() || s.only.is_some() {
@@ -510,16 +536,17 @@ impl Scene {
                 _ => [0.25, 0.42, 0.55], // no item's: a machine, the ground
             }
         };
-        (c, 0.13 * k, 0.85)
+        (c, (0.62 * k).min(0.9), 0.85)
     }
 
-    /// The model as light: thin bright edges and faint faces, with each corner's flight.
+    /// The model as light: thin bright edges and lit faces, with each corner's flight.
     fn holo_mesh(&self, s: &State, p: &Palette, just: Option<usize>, m: &mut Mesh) {
         if s.grid && just.is_none() {
             m.add_grid(self.lo, self.hi, [0.08, 0.36, 0.55, 0.30]);
         }
         m.cut(s, false, just.is_none().then_some([0.25, 0.85, 1.0, 0.45]));
         m.flights([LONG_AGO, 0.0, 0.0, 0.0]);
+        m.gaps(0.0);
         m.solid_line_from = m.lines.len() / FLOATS_LINE;
         for layer in 0..3 {
             let (solid, pass) = (layer == 0, layer == 2);
@@ -536,9 +563,12 @@ impl Scene {
                 let from = [m.tris.len(), m.lines.len()];
                 let (c, fill, edge) = self.glow(s, p, i);
                 let with = |a: f32| [c[0], c[1], c[2], a];
+                // on a block the edges are lighter than its faces, to stay readable
+                let line_c = if solid { lighten(c, 0.22) } else { c };
+                let line_c = [line_c[0], line_c[1], line_c[2], edge];
                 // a block's faces cover what is behind them; its glass is darker
                 let face = |glass: bool| {
-                    let k = if s.hover == Some(i) { 1.0 - 0.28 * s.hover_calm } else { 0.72 } * if glass && !s.is_selected(i) { 0.55 } else { 1.0 };
+                    let k = if s.hover == Some(i) { 1.0 - 0.32 * s.hover_calm } else { 0.68 } * if glass && !s.is_selected(i) { 0.8 } else { 1.0 };
                     if solid { [c[0] * k, c[1] * k, c[2] * k, 1.0] } else { with(fill) }
                 };
                 if !e.tris.is_empty() {
@@ -551,7 +581,7 @@ impl Scene {
                     }
                     for q in e.edges.chunks_exact(3).filter(|_| !pass) {
                         m.lines.extend_from_slice(q);
-                        m.lines.extend_from_slice(&with(edge));
+                        m.lines.extend_from_slice(&line_c);
                     }
                 } else {
                     if pass {
@@ -560,10 +590,11 @@ impl Scene {
                     for (k, b) in e.boxes.iter().enumerate() {
                         let glass = e.glass.get(k).copied().unwrap_or(false);
                         let line = !pass && (!glass || e.boxes.len() == 1);
-                        m.add_box(b, Some(face(glass)), line.then(|| with(edge)));
+                        m.add_box(b, Some(face(glass)), line.then_some(line_c));
                     }
                 }
                 m.flights(self.flight(i));
+                m.gaps(self.gaps[i][pass as usize]);
                 m.span(i, from);
             }
         }
@@ -612,6 +643,7 @@ impl Scene {
             }
             e.edges = feature_edges(&all);
         }
+        self.gaps = self.els.iter().map(edge_gaps).collect();
         Ok(total)
     }
 
@@ -1077,6 +1109,9 @@ pub struct Mesh {
     pub solid_line_from: usize,
     pub solid_line_to: usize,
     pub line_flight: Vec<f32>,
+    /// Only for the hologram, one per line end: how far apart its element's edges are, in
+    /// metres (0 = never fade). The shader dims edges that lie closer than the screen shows.
+    pub line_gap: Vec<f32>,
     /// Where each element is in `tris` and in `lines` (from, to; from, to).
     pub spans: Vec<[usize; 4]>,
     /// The section: boxes through its sides get a face there, so they look solid and not hollow.
@@ -1132,7 +1167,7 @@ impl Mesh {
                     // a cut face is darker than the part; of a ghost it shows better than the rest,
                     // which is how floors are seen in a section
                     let ghost = f[3] < 1.0;
-                    let c = if ghost { [f[0], f[1], f[2], (f[3] * 5.0).clamp(0.24, 0.40)] } else { [f[0] * 0.62, f[1] * 0.62, f[2] * 0.62, 1.0] };
+                    let c = if ghost { [f[0], f[1], f[2], (f[3] * 5.0).clamp(0.24, 0.40).max(f[3])] } else { [f[0] * 0.62, f[1] * 0.62, f[2] * 0.62, 1.0] };
                     if ghost && line.is_none() {
                         line = Some([f[0], f[1], f[2], 0.85]);
                     }
@@ -1163,6 +1198,11 @@ impl Mesh {
                 to.extend_from_slice(&f);
             }
         }
+    }
+
+    /// Give the line ends added since the last call this gap.
+    fn gaps(&mut self, gap: f32) {
+        self.line_gap.resize(self.lines.len() / FLOATS_LINE, gap);
     }
 
     /// Ground lines every 5 m under the model, 10 m past its edges.
@@ -1600,6 +1640,26 @@ mod tests {
         // back in time nothing flies
         sc.set_states_at(to([0, 1, 0, 3]), 20.0).unwrap();
         assert!(sc.moved.iter().all(|m| *m == (LONG_AGO, false)));
+    }
+
+    #[test]
+    fn a_railing_has_its_edges_closer_together_than_a_wall_and_grey_stays_calm() {
+        let mut parts = vec![el("wall", "A", 0.0, 2), el("railing", "A", 4.0, 2)];
+        parts[0].boxes = vec![cuboid([0.0; 3], [10.0, 0.3, 3.0])];
+        parts[1].boxes = (0..100).map(|i| cuboid([i as f32 * 0.1, 0.0, 4.0], [i as f32 * 0.1 + 0.02, 0.02, 5.0])).collect();
+        let sc = Scene::new(Data { elements: parts, select: None, inset: 0.0, colour_by: None, stages: vec![] });
+        assert!(sc.gaps[0][0] > 1.0 && sc.gaps[1][0] < 0.03, "metres against centimetres: {:?}", sc.gaps);
+        assert!(sc.gaps[1][1] > 0.15, "a ghost of the railing is only its outline: {:?}", sc.gaps[1]);
+        let mut s = sc.initial_state();
+        (s.mode, s.grid) = (Mode::Hologram, true);
+        let m = sc.mesh(&s, &palette());
+        assert_eq!(m.line_gap.len(), m.lines.len() / FLOATS_LINE, "one gap a line end");
+        assert_eq!(m.line_gap[0], 0.0, "the grid never fades");
+        // white is for the selection: neither a light nor a dark grey may look like it
+        for g in [0.2, 0.55, 0.95] {
+            assert!(neon([g; 3]).iter().all(|v| *v < 0.75), "grey {g}: {:?}", neon([g; 3]));
+        }
+        assert_eq!(neon([1.0, 0.0, 0.0])[0], 1.0, "a real colour stays as bright as before");
     }
 
     #[test]

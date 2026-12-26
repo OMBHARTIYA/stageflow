@@ -20,8 +20,10 @@ use crate::panels::{self, esc};
 use crate::scene::{self, bounds, hex, Data, Mode, Palette, Scene, State, FLOATS_LINE, FLOATS_TRI};
 
 const VERTEX: &str = "#version 300 es
-in vec3 aPos; in vec3 aNrm; in vec4 aCol; in vec4 aFly;
+in vec3 aPos; in vec3 aNrm; in vec4 aCol; in vec4 aFly; in float aGap;
 uniform mat4 uMVP; uniform float uFar; uniform float uHolo; uniform float uTime; uniform vec2 uOff;
+uniform float uPx;   // how many pixels a metre takes, one metre from the camera
+uniform vec3 uFade;  // edges this many pixels apart are at their least, at their full strength; and that least
 out vec3 vN; out vec4 vC; out vec3 vP; out float vHot;
 void main() {
   vec3 p = aPos; vN = aNrm; vC = aCol; vHot = 0.0;
@@ -34,17 +36,20 @@ void main() {
     vC.a *= smoothstep(0.0, 0.25, t);
   }
   gl_Position = uMVP * vec4(p, 1.0); vP = p;
+  // edges closer together than the screen can show would pile up into one bright patch
+  if (aGap > 0.0) vC.a *= mix(uFade.z, 1.0, smoothstep(uFade.x, uFade.y, aGap * uPx / max(gl_Position.w, 0.01)));
   gl_Position.xy += uOff * gl_Position.w;
   // an alpha below zero marks the edges of small parts: full from close by, gone from afar,
   // where the edges would otherwise be all there is to see of the part
   if (aCol.a < 0.0) vC.a = -aCol.a * clamp(30.0 / max(gl_Position.w, uFar) - 0.3, 0.0, 1.0);
+  if (uHolo > 0.5 && vC.a < 0.004) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); // nothing to see: outside the picture, so not painted
 }";
 
 // Two fixed lights, so each side of a block gets its own shade (flat shading).
 const FRAGMENT: &str = "#version 300 es
 precision highp float;
 in vec3 vN; in vec4 vC; in vec3 vP; in float vHot;
-uniform float uLit; uniform float uHolo; uniform float uGain; uniform float uSolid;
+uniform float uLit; uniform float uHolo; uniform float uGain;
 uniform vec3 uEye;  // the way the camera looks
 uniform vec3 uLo; uniform vec3 uHi; uniform float uFloor; // the section, and the height the ground grid is under
 uniform vec4 uScan; // height of the scan line and of the building-up edge, and how wide they are
@@ -56,16 +61,14 @@ void main() {
     if (vP.z > uScan.y) discard;
     float band = exp(-abs(vP.z - uScan.x) / uScan.z), rise = exp(-abs(vP.z - uScan.y) / uScan.z);
     float a = vC.a;
-    // a solid block: lit like an object, with a brighter rim, and it covers what is behind it
-    if (uSolid > 0.5) {
+    // faces are lit like an object, with a brighter rim, so shapes stay readable from close by
+    if (uLit > 0.5) {
       if (dot(n, uEye) > 0.0) n = -n;
       float rim = 1.0 - abs(dot(n, uEye));
-      float k = 0.34 + 0.52 * max(dot(n, normalize(vec3(-0.45, -0.75, 0.55))), 0.0) + 0.20 * max(dot(n, normalize(vec3(0.6, 0.35, 0.25))), 0.0) + 0.18 * rim * rim;
+      float k = 0.42 + 0.48 * max(dot(n, normalize(vec3(-0.45, -0.75, 0.55))), 0.0) + 0.20 * max(dot(n, normalize(vec3(0.6, 0.35, 0.25))), 0.0) + 0.18 * rim * rim;
       outColor = vec4(mix(vC.rgb * k, vec3(1.0), clamp(0.85 * vHot + 0.6 * rise + 0.12 * band, 0.0, 1.0)), a);
       return;
     }
-    // faces: see-through in the middle, brighter where they turn away, with fine stripes
-    if (uLit > 0.5) { float rim = 1.0 - abs(dot(n, uEye)); a *= (0.35 + 1.1 * rim * rim) * (0.82 + 0.18 * sin(gl_FragCoord.y * 1.3)); }
     a *= 1.0 + 1.6 * band + 3.0 * vHot + 3.0 * rise;
     outColor = vec4(mix(vC.rgb, vec3(1.0), clamp(0.9 * vHot + 0.7 * rise + 0.25 * band, 0.0, 1.0)), min(a, 1.0) * uGain);
     return;
@@ -94,14 +97,17 @@ struct Holo {
     time: WebGlUniformLocation,
     off: WebGlUniformLocation,
     gain: WebGlUniformLocation,
-    solid: WebGlUniformLocation,
+    px: WebGlUniformLocation,
+    fade: WebGlUniformLocation,
     /// (corners of solid blocks, their first line end, the line end after their last)
     blocks: (i32, i32, i32),
     eye: WebGlUniformLocation,
     scan: WebGlUniformLocation,
     a_fly: u32,
+    a_gap: u32,
     tri_buf: WebGlBuffer,
     line_buf: WebGlBuffer,
+    gap_buf: WebGlBuffer,
     /// The system asks for less motion: a still hologram.
     still: bool,
     /// When it was switched on: the model builds up from the ground.
@@ -207,13 +213,16 @@ impl App {
             time: uni("uTime")?,
             off: uni("uOff")?,
             gain: uni("uGain")?,
-            solid: uni("uSolid")?,
+            px: uni("uPx")?,
+            fade: uni("uFade")?,
             blocks: (0, 0, 0),
             eye: uni("uEye")?,
             scan: uni("uScan")?,
             a_fly: attr("aFly"),
+            a_gap: attr("aGap"),
             tri_buf: gl.create_buffer().ok_or("no buffer")?,
             line_buf: gl.create_buffer().ok_or("no buffer")?,
+            gap_buf: gl.create_buffer().ok_or("no buffer")?,
             still: false,
             since: 0.0,
             last: 0.0,
@@ -305,6 +314,15 @@ impl App {
             } else {
                 gl.disable_vertex_attrib_array(self.holo.a_fly);
             }
+        }
+        // (the lines are still the ones bound)
+        if self.state.mode == Mode::Hologram {
+            gl.bind_buffer(GL::ARRAY_BUFFER, Some(&self.holo.gap_buf));
+            gl.buffer_data_with_u8_array(GL::ARRAY_BUFFER, bytes(&m.line_gap), GL::DYNAMIC_DRAW);
+            gl.enable_vertex_attrib_array(self.holo.a_gap);
+            gl.vertex_attrib_pointer_with_i32(self.holo.a_gap, 1, GL::FLOAT, false, 0, 0);
+        } else {
+            gl.disable_vertex_attrib_array(self.holo.a_gap);
         }
         gl.bind_vertex_array(None);
         self.holo.blocks = (m.solid_tris as i32, m.solid_line_from as i32, m.solid_line_to as i32);
@@ -418,8 +436,10 @@ impl App {
         self.place_measure();
     }
 
-    /// Milestone 19: the hologram. What is done stands as solid blocks; the rest is light,
-    /// which adds up instead of covering.
+    /// Milestone 19: the hologram. What is done stands as solid blocks, what is on its way
+    /// as tinted glass, what is still to come as a faint outline. Edges are painted over
+    /// what is behind them and only their glow adds light: edges that all added up burnt
+    /// out to white wherever a model has many small parts.
     fn draw_holo(&self, w: f32, h: f32, ratio: f32) {
         let (gl, u) = (&self.gl, &self.holo);
         let (tris, ghost_tri, lines, ghost_line) = self.counts;
@@ -437,7 +457,9 @@ impl App {
         let gain = |g: f32| gl.uniform1f(Some(&u.gain), g);
 
         let (blocks, from, to) = u.blocks;
-        let light = || gl.blend_func_separate(GL::SRC_ALPHA, GL::ONE, GL::ZERO, GL::ONE);
+        let light = |on: bool| gl.blend_func_separate(GL::SRC_ALPHA, if on { GL::ONE } else { GL::ONE_MINUS_SRC_ALPHA }, GL::ZERO, GL::ONE);
+        gl.uniform1f(Some(&u.px), self.cam.px_per_m(h / ratio));
+        let fade = |from: f32, to: f32, least: f32| gl.uniform3f(Some(&u.fade), from, to, least);
         // only the depth of some faces, so of these only the front ones are painted after it;
         // pushed back a little, so their edges show on top
         let depth_first = |first: i32, n: i32| {
@@ -454,11 +476,14 @@ impl App {
         // edges with their glow: the same lines again a little beside themselves, ever
         // fainter (a very big model gets less of it, to stay quick)
         let rings: &[(f32, f32)] = if lines < 250_000 { &[(1.2, 0.10), (3.2, 0.045)] } else { &[(1.5, 0.10)] };
-        let edges = |first: i32, n: i32, glow: f32| {
+        let edges = |first: i32, n: i32, glow: f32, least: f32| {
             gl.uniform1f(Some(&self.u_lit), 0.0);
             gl.bind_vertex_array(Some(&self.line_vao));
             gain(1.0);
+            fade(0.4, 3.0, least);
             gl.draw_arrays(GL::LINES, first, n);
+            light(true);
+            fade(1.2, 7.0, 0.0);
             for (r, g) in rings {
                 gain(g * glow);
                 for k in 0..8 {
@@ -468,35 +493,36 @@ impl App {
                 }
             }
             gl.uniform2f(Some(&u.off), 0.0, 0.0);
+            light(false);
             gain(1.0);
+            fade(0.4, 3.0, least);
         };
 
         // 1. the solid blocks; they are bright enough with less glow
+        light(false);
         depth_first(0, blocks);
-        gl.uniform1f(Some(&u.solid), 1.0);
         gl.draw_arrays(GL::TRIANGLES, 0, blocks);
-        gl.uniform1f(Some(&u.solid), 0.0);
         gl.disable(GL::POLYGON_OFFSET_FILL);
-        light();
-        edges(from, to - from, 0.6);
-        // 2. the grid, and what is still to come: faint faces and an outline
+        edges(from, to - from, 0.35, 0.18);
+        // 2. the grid
         gl.uniform1f(Some(&self.u_lit), 0.0);
         gl.draw_arrays(GL::LINES, 0, from);
-        gl.draw_arrays(GL::LINES, ghost_line, lines - ghost_line);
-        gl.uniform1f(Some(&self.u_lit), 1.0);
-        gl.bind_vertex_array(Some(&self.tri_vao));
-        gl.draw_arrays(GL::TRIANGLES, ghost_tri, tris - ghost_tri);
-        // 3. what is on its way: the blocks behind it shine through, but not each other's
-        // light, or a row of them would burn out to white
+        // 3. what is on its way: the blocks behind it shine through, but not each other
         depth_first(blocks, ghost_tri - blocks);
         gl.draw_arrays(GL::TRIANGLES, blocks, ghost_tri - blocks);
         gl.disable(GL::POLYGON_OFFSET_FILL);
-        edges(to, ghost_line - to, 1.0);
+        edges(to, ghost_line - to, 1.0, 0.35);
         // its edges show dimly through whatever is in front
         gl.depth_func(GL::GREATER);
         gain(0.10);
         gl.draw_arrays(GL::LINES, to, ghost_line - to);
         gl.depth_func(GL::LEQUAL);
+        gain(1.0);
+        // 4. what is still to come: an outline, all round, and then thin glass in front
+        gl.draw_arrays(GL::LINES, ghost_line, lines - ghost_line);
+        depth_first(ghost_tri, tris - ghost_tri);
+        gl.draw_arrays(GL::TRIANGLES, ghost_tri, tris - ghost_tri);
+        gl.disable(GL::POLYGON_OFFSET_FILL);
         gl.uniform2f(Some(&u.off), 0.0, 0.0);
         gl.depth_mask(true);
         gl.bind_vertex_array(None);

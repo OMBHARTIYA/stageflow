@@ -15,7 +15,7 @@ It started as a Rust rebuild of a Power BI unit-progress report, made general so
 Needs Rust (`rustup`, `cargo`) and, on Windows, the Visual Studio C++ Build Tools. In this folder:
 
 ```
-cargo test --workspace                             # run the checks (121 + 39 for the 3D viewer)
+cargo test --workspace                             # run the checks (121 + 40 for the 3D viewer)
 
 cargo run -- generate --dataset office             # one building: 308 façade panels, floors, brackets -> output/office
 cargo run -- serve --config configs/office.toml    # start here: dashboard at http://127.0.0.1:3000
@@ -439,7 +439,7 @@ Once `build-viewer.ps1` has run, the 3D card becomes a viewer you can turn, like
 | Fly to the selection | double-click, or **Focus** |
 | Views | **Home**, **Fit**, **Top**, **South**, **East**, **North**, **West**; **Perspective / Orthographic**; or click a face of the **view cube** in the corner, which turns with the camera |
 | Display | **Shaded**, **Wireframe** (edges only), **X-ray** (all see-through except the selection), **Hologram** (glowing lines on black, see below), **Grid** (5 m ground grid) |
-| Hologram | solid cyan block = done, see-through gold = on its way, faint blue outline = still to come; a selected part turns into a solid white block, with a ring that shows the share done. It builds up from the ground when switched on. Press **Play**: the model turns slowly, a part lights up gold when it is started and flies to its place when it gets done. A stage picked in the strip shows in its own colour. The studio remembers the choice. With "reduce motion" set in the system it stays still |
+| Hologram | solid cyan block = done, tinted gold glass = on its way, thin blue glass with an outline = still to come. Edges that lie closer together than the screen can show (railings, window frames from afar) are dimmed, so nothing burns out to white, and they come back as you zoom in; a selected part turns into a solid white block, with a ring that shows the share done. It builds up from the ground when switched on. Press **Play**: the model turns slowly, a part lights up gold when it is started and flies to its place when it gets done. A stage picked in the strip shows in its own colour. The studio remembers the choice. With "reduce motion" set in the system it stays still |
 | Colour by | the menu, or the small square beside a property name: colours the model by any column with 2-30 values. Numbers (level, height) go light to dark in one blue; other values sorted by count, the three biggest get blue, orange and aqua and the rest share a grey (on a model every colour touches every other, and only three stay apart for colour-blind readers). The legend shows counts; hover an entry to see only its panels, click to select them |
 | Isolate / hide | **Isolate** shows only the selection, **Hide** hides it, **Show all** brings everything back |
 | Section by level | the **Levels** slider shows only the lowest N levels |
@@ -564,7 +564,7 @@ stageflow/
 - Milestone 14 (stage 3: connectors): web APIs (JSON, paging, headers), PostgreSQL and SQL Server, secrets from environment variables, cached copies with scheduled and manual refresh, and a synthetic API to try it on. Done (PostgreSQL and SQL Server tried on local servers).
 - Milestone 13 (stage 2: data model): more tables linked by matching values, per-item measures on the model, and a model link by any element property. Done.
 - Milestone 12 (stage 1 of the studio): one-screen studio with a data pane, the model, KPIs and charts, and a timeline that replays progress on the model day by day. Done.
-- Milestone 26: "View a model" in the browser; a published copy uses its own 3D viewer files; a part that fills the picture (the ground) no longer flashes under the mouse; the wheel zooms to the mouse. Done.
+- Milestone 26: "View a model" in the browser; a published copy uses its own 3D viewer files; a part that fills the picture (the ground) no longer flashes under the mouse; the wheel zooms to the mouse; the hologram is more solid and no longer too bright on detailed models. Done.
 - Milestone 25: easier to start and to work on: practice files, a better stage order guess, VS Code tasks, a published copy. Done.
 - Milestone 24: large projects open about ten times faster. Done.
 - Milestone 23: the watched folder. Done.
