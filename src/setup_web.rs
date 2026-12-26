@@ -940,7 +940,7 @@ const SETUP_CSS: &str = r#"
 .steps li{padding:4px 10px;border:1px solid var(--line);border-radius:14px;color:var(--text-secondary);font-size:13px;background:var(--surface-1)}
 .steps li.now{border-color:var(--series-1);color:var(--text-primary);font-weight:600}.steps li.was{color:var(--text-primary)}
 .wiz{display:flex;flex-direction:column;gap:12px;max-width:1100px}
-.wiz fieldset{margin:0}legend{font-weight:600;padding:0 4px}
+.wiz fieldset{margin:0;min-width:0}legend{font-weight:600;padding:0 4px}
 .fl{display:flex;flex-direction:column;gap:3px;margin:8px 0;font-size:13px;color:var(--text-secondary)}
 .fl input[type=text],.fl select{font:inherit;color:var(--text-primary);padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface-1);max-width:520px}
 .fl input[type=file]{font:inherit;color:var(--text-primary)}
@@ -951,12 +951,12 @@ const SETUP_CSS: &str = r#"
 .stg{border-collapse:collapse}.stg th,.stg td{padding:4px 10px;border-bottom:1px solid var(--line);text-align:left}.stg .n{text-align:right}
 .stg input[type=color]{width:46px;height:28px;padding:2px;border:1px solid var(--line);border-radius:6px;background:var(--surface-1);cursor:pointer;vertical-align:middle}.stg input[type=number]{width:60px;font:inherit;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--surface-1);color:var(--text-primary)}
 .ok{color:var(--text-secondary)}.box{border:1px solid var(--err);border-radius:8px;padding:8px 12px;background:var(--surface-1);max-width:1100px}
-.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;max-width:1100px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:14px;max-width:1100px}
 .plist{list-style:none;padding:0;margin:8px 0 0}.plist li{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)}
 .plist .pn{flex:1}.plist li.cur .pn{font-weight:600}.tag{font-size:12px;color:var(--text-secondary)}
 .go{display:inline-block;padding:5px 12px;border-radius:6px;background:var(--series-1);color:#fff;text-decoration:none}.go.big{padding:8px 16px;font-weight:600}
 .setup{max-width:1360px}.wiz{max-width:none}.box{max-width:none}.two{max-width:none;align-items:start}
-.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:12px}.fl input[type=text],.fl input[type=password],.fl select,.fl textarea{max-width:none;width:100%;box-sizing:border-box}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:12px}.fl input[type=text],.fl input[type=password],.fl select,.fl textarea{max-width:none;width:100%;box-sizing:border-box}
 .fl input[type=password],.fl textarea,.mini{font:inherit;color:var(--text-primary);padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface-1)}
 .wiz .fl input.mini{width:130px}.wiz>.fl,.k .fl,.row2{max-width:640px}.wiz fieldset>.fl{max-width:640px}.wiz fieldset>.fl.wide{max-width:none}.grid2 fieldset>.fl{max-width:none}
 input[type=file]::file-selector-button{font:inherit;padding:4px 12px;margin-right:10px;border:1px solid var(--line);border-radius:6px;background:var(--surface-1);color:var(--text-primary);cursor:pointer}
@@ -966,12 +966,13 @@ p.now{margin:4px 0;font-size:13px;overflow-wrap:anywhere}.row2{display:grid;grid
 .conn .k,.conn .k-ms{display:none}.conn:has([value=postgres]:checked) .k-db,.conn:has([value=sqlserver]:checked) .k-db,.conn:has([value=api]:checked) .k-api,.conn:has([value=sqlite]:checked) .k-file{display:block}.conn:has([value=sqlserver]:checked) .k-ms{display:inline}
 .conn .chk .mini{width:140px;margin-left:4px}.adv summary{max-width:none;display:inline-block}.adv{margin:8px 0;width:fit-content}.acts{display:flex;gap:8px;align-items:center;margin:0}
 .kds{display:flex;gap:4px;margin-top:3px}.plist .pn .cs{margin:0;font-weight:400;font-size:12px}
-.psec{margin:20px 0 28px}.psec h2 .cs{font-weight:400;font-size:13px;margin-left:6px}.pgrid{list-style:none;padding:0;margin:12px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px}
+.psec{margin:20px 0 28px}.psec h2 .cs{font-weight:400;font-size:13px;margin-left:6px}.pgrid{list-style:none;padding:0;margin:12px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(290px,100%),1fr));gap:16px}
 .pgrid li{background:var(--surface-1);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:12px}.pgrid li.cur{border-color:var(--series-1)}.pgrid .pn{display:flex;flex-direction:column;gap:2px}.pgrid .pn b{font-size:15px}.pgrid .kds{flex-wrap:wrap;margin:0}.pgrid .pn .cs{margin:0;font-size:12px}.pgrid .acts{margin-top:auto}
 .pgrid .new{border-style:dashed;background:none;padding:0}.pgrid .new a{display:flex;flex-direction:column;gap:4px;justify-content:center;flex:1;padding:16px;min-height:88px;text-decoration:none;border-radius:10px}.pgrid .new a:hover{background:var(--surface-1)}.pgrid .new .cs{margin:0;font-size:13px}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 20px;align-items:start}.wiz .cols .fl{max-width:none}
 .sum{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:8px 0 0}.sum dt{color:var(--text-secondary)}.sum dd{margin:0}
 code{font-size:12px}
+@media (max-width:759px){.stg th,.stg td{padding:4px 5px}.stg th:nth-child(4),.stg td:nth-child(4){display:none}.stg{width:100%}input[type=file]{max-width:100%}.row2{grid-template-columns:minmax(0,1fr)}.row3{flex-wrap:wrap}.sum{grid-template-columns:minmax(0,1fr)}.sum dd{margin-bottom:6px;overflow-wrap:anywhere}}
 "#;
 
 #[cfg(test)]

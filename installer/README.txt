@@ -14,6 +14,10 @@ First steps
   - "View a model" shows any IFC or glTF file in 3D.
   - "New project" makes a dashboard from your own files, step by step.
 
+On a touch screen
+  - One finger turns the 3D model, two fingers move and zoom it.
+  - Tap a part to select it, hold to add another, tap twice to fly to it.
+
 Your data
   - stageflow runs on this computer only. Nobody else on the network can open it.
   - It sends your data nowhere. It goes online only if you connect a project to a

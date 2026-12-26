@@ -9,11 +9,12 @@ use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
 use web_sys::{
     AddEventListenerOptions, Document, Element, Event, HtmlCanvasElement, HtmlElement, HtmlInputElement, HtmlSelectElement,
-    KeyboardEvent, MouseEvent, WebGl2RenderingContext as GL, WebGlBuffer, WebGlProgram, WebGlUniformLocation,
+    KeyboardEvent, MouseEvent, PointerEvent, WebGl2RenderingContext as GL, WebGlBuffer, WebGlProgram, WebGlUniformLocation,
     WebGlVertexArrayObject, WheelEvent,
 };
 
 use crate::cube;
+use crate::touch::{Fingers, Gesture};
 use crate::math::{self, Camera, V3};
 use crate::measure::{self, Measure};
 use crate::panels::{self, esc};
@@ -128,7 +129,13 @@ struct Drag {
     pan: bool,
     add: bool,
     moved: bool,
+    /// When it began, in the browser's milliseconds: a finger held still adds to the selection.
+    since: f64,
 }
+
+/// How far a finger may wander and still be a tap, and how long until it is a hold.
+const TAP_PX: i32 = 10;
+const HOLD_MS: f64 = 450.0;
 
 struct App {
     doc: Document,
@@ -155,6 +162,9 @@ struct App {
     /// Columns that can be coloured by.
     columns: Vec<String>,
     drag: Option<Drag>,
+    fingers: Fingers,
+    /// The last tap (when, x, y): a second one soon after, on the same spot, flies there.
+    tap: Option<(f64, i32, i32)>,
     holo: Holo,
     measure: Measure,
 }
@@ -292,7 +302,7 @@ impl App {
         let columns = scene.columns();
         Ok(App {
             doc, canvas, gl, u_mvp, u_lit, u_far, u_section, tri_vao, line_vao, tri_buf, line_buf, counts: (0, 0, 0, 0), spans: vec![],
-            scene, state, cam, palette, background, columns, drag: None, holo, measure: Measure::default(),
+            scene, state, cam, palette, background, columns, drag: None, fingers: Fingers::default(), tap: None, holo, measure: Measure::default(),
         })
     }
 
@@ -680,6 +690,11 @@ impl App {
 
     /// The element under the mouse (offset in CSS pixels from the canvas corner).
     fn pick_at(&self, x: i32, y: i32) -> Option<usize> {
+        self.pick_near(x, y, &[3.0, 6.0])
+    }
+
+    /// The same, looking as many pixels around it as `reach` says (a finger is less exact).
+    fn pick_near(&self, x: i32, y: i32, reach: &[f32]) -> Option<usize> {
         let (w, h) = (self.canvas.client_width().max(1) as f32, self.canvas.client_height().max(1) as f32);
         let at = |x: f32, y: f32| {
             let (o, d) = self.cam.ray(2.0 * x / w - 1.0, 1.0 - 2.0 * y / h, self.aspect());
@@ -692,7 +707,7 @@ impl App {
             if self.scene.els.len() > 3000 {
                 return None;
             }
-            [3.0f32, 6.0].iter().find_map(|r| {
+            reach.iter().find_map(|r| {
                 [(1.0f32, 0.0f32), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0), (0.7, 0.7), (-0.7, 0.7), (0.7, -0.7), (-0.7, -0.7)]
                     .iter()
                     .find_map(|(dx, dy)| at(x + dx * r, y + dy * r))
@@ -947,6 +962,10 @@ fn listen<E: wasm_bindgen::convert::FromWasmAbi + 'static>(
 
 type Shared = Rc<RefCell<App>>;
 
+fn by_finger(e: &PointerEvent) -> bool {
+    e.pointer_type() == "touch"
+}
+
 thread_local! {
     /// The viewer on this page, so `load_meshes` can reach it after the start.
     static APP: RefCell<Option<Shared>> = const { RefCell::new(None) };
@@ -1089,24 +1108,54 @@ pub fn start() -> Result<(), JsValue> {
     Ok(())
 }
 
-/// Turning, panning, zooming, hovering and clicking on the picture.
+/// Turning, panning, zooming, hovering and clicking on the picture, with a mouse, a pen or
+/// fingers: the browser reports all of them as "pointer" events.
 fn mouse(app: &Shared, window: &web_sys::Window) -> Result<(), JsValue> {
     let canvas: web_sys::EventTarget = app.borrow().canvas.clone().into();
 
     let a = app.clone();
-    listen(&canvas, "mousedown", move |e: MouseEvent| {
+    listen(&canvas, "pointerdown", move |e: PointerEvent| {
+        let mut guard = a.borrow_mut();
+        let app = &mut *guard;
+        // the picture keeps getting the moves when they leave it
+        let _ = app.canvas.set_pointer_capture(e.pointer_id());
+        let (x, y) = (e.offset_x(), e.offset_y());
+        if by_finger(&e) {
+            app.fingers.down(e.pointer_id(), x as f32, y as f32);
+            if app.fingers.count() > 1 {
+                if let Some(d) = &mut app.drag {
+                    d.moved = true; // two fingers are never a tap
+                }
+                return;
+            }
+        }
         let pan = e.button() == 2 || e.button() == 1 || e.shift_key();
         let add = e.ctrl_key() || e.meta_key();
-        a.borrow_mut().drag = Some(Drag { x: e.offset_x(), y: e.offset_y(), pan, add, moved: false });
+        app.drag = Some(Drag { x, y, pan, add, moved: false, since: e.time_stamp() });
     })?;
 
     let a = app.clone();
-    listen(&canvas, "mousemove", move |e: MouseEvent| {
+    listen(&canvas, "pointermove", move |e: PointerEvent| {
         let mut guard = a.borrow_mut();
         let app = &mut *guard; // a plain &mut, so the camera and the drag can be changed side by side
         let (x, y) = (e.offset_x(), e.offset_y());
         let height = app.canvas.client_height() as f32;
-        if let Some(d) = &mut app.drag {
+        if by_finger(&e) {
+            let Some(g) = app.fingers.moved(e.pointer_id(), x as f32, y as f32) else { return };
+            let Some(d) = &mut app.drag else { return };
+            d.moved |= (x - d.x).abs().max((y - d.y).abs()) > TAP_PX;
+            match g {
+                Gesture::Turn(..) if !d.moved => {} // a finger never stands quite still
+                Gesture::Turn(dx, dy) => {
+                    app.cam.orbit(-dx * 0.006, dy * 0.006);
+                    app.draw();
+                }
+                Gesture::Two { at, slide, k } => {
+                    app.cam.pan(slide.0, slide.1, height);
+                    app.zoom(at.0 as i32, at.1 as i32, k);
+                }
+            }
+        } else if let Some(d) = &mut app.drag {
             let (dx, dy) = ((x - d.x) as f32, (y - d.y) as f32);
             if dx.abs() + dy.abs() > 2.0 {
                 d.moved = true;
@@ -1134,22 +1183,45 @@ fn mouse(app: &Shared, window: &web_sys::Window) -> Result<(), JsValue> {
     })?;
 
     let a = app.clone();
-    listen(window, "mouseup", move |e: MouseEvent| {
+    listen(window, "pointerup", move |e: PointerEvent| {
         let mut app = a.borrow_mut();
+        let finger = by_finger(&e);
+        if finger && (!app.fingers.up(e.pointer_id()) || app.fingers.count() > 0) {
+            return; // not on the picture, or another finger is still down
+        }
         let Some(d) = app.drag.take() else { return };
-        if !d.moved && !d.pan && e.button() == 0 {
-            if app.measure.on {
-                app.catch(d.x, d.y);
-                if let Some((p, _)) = app.measure.hover {
-                    app.measure.click(p);
-                    app.show_measure();
-                }
-                return;
+        if d.moved || d.pan || e.button() != 0 {
+            return;
+        }
+        if app.measure.on {
+            app.catch(d.x, d.y);
+            if let Some((p, _)) = app.measure.hover {
+                app.measure.click(p);
+                app.show_measure();
             }
-            // a click, not a drag: select what is under the mouse (Ctrl adds), or clear
-            let hit = app.pick_at(d.x, d.y);
-            app.state.click(hit, d.add);
-            app.selection_changed();
+            return;
+        }
+        // a click or a tap, not a drag: select what is there (Ctrl or holding adds), or clear
+        let hit = if finger { app.pick_near(d.x, d.y, &[3.0, 6.0, 12.0]) } else { app.pick_at(d.x, d.y) };
+        let held = finger && e.time_stamp() - d.since > HOLD_MS;
+        app.state.click(hit, d.add || held);
+        app.selection_changed();
+        if finger && !held {
+            let last = app.tap.replace((e.time_stamp(), d.x, d.y));
+            if last.is_some_and(|(t, x, y)| e.time_stamp() - t < 350.0 && (x - d.x).abs().max((y - d.y).abs()) < 30) {
+                app.tap = None;
+                app.command("focus");
+            }
+        }
+    })?;
+
+    // the browser took the finger for something of its own: no tap, and nothing left half done
+    let a = app.clone();
+    listen(window, "pointercancel", move |e: PointerEvent| {
+        let mut app = a.borrow_mut();
+        app.fingers.up(e.pointer_id());
+        if app.fingers.count() == 0 {
+            app.drag = None;
         }
     })?;
 
@@ -1162,7 +1234,7 @@ fn mouse(app: &Shared, window: &web_sys::Window) -> Result<(), JsValue> {
     })?;
 
     let a = app.clone();
-    listen(&canvas, "mouseleave", move |_e: MouseEvent| {
+    listen(&canvas, "pointerleave", move |_e: PointerEvent| {
         let mut app = a.borrow_mut();
         if app.state.hover.is_some() {
             app.hover(None);

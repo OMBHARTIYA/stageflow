@@ -1058,7 +1058,8 @@ fn viewer_section(title: &str, sub: &str, key: &str, blocks: &str, json: &str, m
            <button type=\"button\" data-cmd=\"north\"></button><button type=\"button\" data-cmd=\"east\"></button><button type=\"button\" data-cmd=\"west\"></button></div>\
           <div id=\"v3fallback\" class=\"v3fallback\">Starting the 3D viewer… If this stays, the browser could not start it (it needs WebGL2).</div>\
           <details class=\"v3help\"><summary>How to move around</summary><p>Drag to turn · right-drag or Shift+drag to pan · scroll to zoom to the mouse<br>Click an element to select it, Ctrl+click to add, Esc to clear<br>\
-           Double-click to fly to it · click a face of the cube to look from that side</p></details>\
+           Double-click to fly to it · click a face of the cube to look from that side<br>\
+           <b>With your fingers:</b> one turns · two move and zoom · tap to select, hold to add · tap twice to fly to it</p></details>\
           <button type=\"button\" class=\"v3open\" data-win=\"open\" data-fill title=\"The model alone, with every control around it\">Full screen</button></div>\
           <aside id=\"v3props\" class=\"v3props\"></aside></div>\
          <script type=\"application/json\" id=\"v3data\">{json}</script>\
@@ -1278,7 +1279,6 @@ button{cursor:pointer;background:var(--series-1);border-color:var(--series-1);co
 .open-t{color:var(--series-2)}.short svg{display:block;max-height:210px;margin:0 auto}
 @media (max-width:1099px){.ov{grid-template-columns:minmax(0,1fr)}}
 @media (min-width:1100px){.charts.two{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:899px){.v3main{grid-template-columns:minmax(0,1fr)}.v3props{height:auto;max-height:320px}}
 @media (min-width:1100px) and (min-height:640px){
  .viz-root.one{height:100vh;box-sizing:border-box;display:flex;flex-direction:column}
  .one .ov{flex:1;min-height:0;margin-bottom:6px}.one .ov .col{min-height:0}.one .ov .col:first-child{overflow:auto;padding-right:2px}
@@ -1294,7 +1294,7 @@ button{cursor:pointer;background:var(--series-1);border-color:var(--series-1);co
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-bottom:16px}
 .tile,.card{background:var(--surface-1);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
 .tl{font-size:12px;color:var(--text-secondary)}.tv{font-size:26px;font-weight:600;margin:2px 0}.tn{font-size:12px;color:var(--text-secondary)}
-.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(520px,1fr));gap:16px;margin-bottom:16px}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(520px,100%),1fr));gap:16px;margin-bottom:16px}
 .wide{margin-bottom:16px}
 svg text{font:12px system-ui,"Segoe UI",sans-serif}
 .lbl{fill:var(--text-secondary)}.val{fill:var(--text-primary)}.inbar{fill:var(--inbar);font-weight:600}.inbar.on-light{fill:var(--inbar-0)}
@@ -1373,6 +1373,14 @@ button.quiet{background:var(--surface-1);color:var(--text-primary);border-color:
 .v3pal{background:none;border:0;padding:0 0 0 4px;color:var(--text-secondary);cursor:pointer;font-size:12px;visibility:hidden}
 .v3props tr:hover .v3pal{visibility:visible}.v3pal:hover{color:var(--series-1)}
 .lg{display:flex;flex-wrap:wrap;gap:16px;font-size:12px;color:var(--text-secondary);margin:6px 0 4px}.lg svg{vertical-align:-1px;margin-right:6px}
+#v3c{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+@media (max-width:899px){.v3main{grid-template-columns:minmax(0,1fr)}.v3props{height:auto;max-height:320px}}
+@media (max-width:759px){.viz-root{padding:12px}.facts{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}.scroll td,.scroll th{white-space:nowrap}
+ .v3bar .grp{flex-wrap:wrap}.v3bar button{white-space:nowrap}.v3help summary{font-size:0;padding:4px 11px}.v3help summary::before{content:"?";font-size:15px}.v3help summary::after{content:none}
+ .v3tools{left:10px;right:104px;flex-direction:column}.v3tools section{width:100%;padding:4px 10px}}
+@media (pointer:coarse){button,select,summary,a.go,.reset,.ptabs a,.slicer summary,.opts label,.opts a{min-height:40px;box-sizing:border-box}summary,.ptabs a,.opts a{display:flex;align-items:center;justify-content:space-between;gap:10px}a.go,.reset{display:inline-flex;align-items:center}.ptabs a,a.go{justify-content:center}.v3bar button{min-width:40px}
+ .hc,.v3cube button,.pr,.v3props .v3val,.v3pal,.dp summary,.strip .seg button,.slot select{min-height:0}input[type=checkbox],input[type=radio]{width:20px;height:20px;margin:2px 4px;vertical-align:middle}input[type=range]{height:32px}.dual,.dual input{height:32px}.dual::before,.dual::after{top:14px}
+ .dual input::-webkit-slider-thumb{width:26px;height:26px}.v3props .v3val{padding:6px 0}.v3pal{visibility:visible;padding:6px}.pr{padding-top:8px;padding-bottom:8px}.strip .tile{align-content:center}}
 "#;
 
 #[cfg(test)]

@@ -118,6 +118,8 @@ section#v3.full{position:fixed;inset:0;z-index:30;margin:0;padding:0;border:0;bo
 [data-win=full],[data-win=open]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M3 7.500V3h4.500M12.500 3H17v4.500M17 12.500V17h-4.500M7.500 17H3v-4.500'/%3E%3C/svg%3E")}
 [data-win=close]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.800'%3E%3Cpath d='M4.500 4.500l11 11M15.500 4.500l-11 11'/%3E%3C/svg%3E")}
 @media (max-width:900px){section#v3.full{grid-template-columns:minmax(0,1fr)}.v3side{width:min(264px,80vw)}#v3.full .v3props{grid-area:1/1/2/2;justify-self:end;width:min(280px,70vw)}#v3.full .v3bar{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start}.v3dock .grp{flex:none}.v3dock .g-win{order:-1;border-right:1px solid var(--line)}.v3dock .v3help{display:none}.v3dock .tl.card{flex-wrap:nowrap}}
+@media (max-width:759px){#v3.full .v3props{justify-self:start;width:calc(100vw - 122px);margin:12px;max-height:38%}#v3.full:not(.noside) .v3props,#v3:has(.v3tools section:not([hidden])) .v3props{display:none!important}
+ #v3.full .g-sel{flex-wrap:nowrap;width:max-content}.v3dock .tl.card{flex-wrap:wrap}#v3.full .v3tools,#v3.full:has(#v3props h3) .v3tools{left:12px;right:110px}}
 "#;
 
 #[cfg(test)]

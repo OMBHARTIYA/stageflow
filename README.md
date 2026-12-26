@@ -15,7 +15,7 @@ It started as a Rust rebuild of a Power BI unit-progress report, made general so
 Needs Rust (`rustup`, `cargo`) and, on Windows, the Visual Studio C++ Build Tools. In this folder:
 
 ```
-cargo test --workspace                             # run the checks (122 + 40 for the 3D viewer)
+cargo test --workspace                             # run the checks (122 + 42 for the 3D viewer)
 
 cargo run -- generate --dataset office             # one building: 308 façade panels, floors, brackets -> output/office
 cargo run -- serve --config configs/office.toml    # start here: dashboard at http://127.0.0.1:3000
@@ -430,6 +430,7 @@ Once `build-viewer.ps1` has run, the 3D card becomes a viewer you can turn, like
 
 | Do | How |
 |---|---|
+| On a touch screen | one finger turns, two fingers move and zoom; tap to select, hold to add, tap twice to fly to it |
 | Turn the model | drag with the left button |
 | Pan | right-drag, or Shift + drag |
 | Zoom | mouse wheel: towards what is under the mouse, or the middle of the picture when that is empty |
@@ -553,6 +554,7 @@ The program needs nothing else on the other computer: Microsoft's C runtime is b
 
 ## Status
 
+- Milestone 28: phone and tablet sizes, and the 3D model turns, slides and zooms with fingers. Done.
 - Milestone 27: an installer to give to other people. Done.
 - Milestone 0: stage list as a Rust `enum`. Done.
 - Milestone 1: synthetic data generator. Done.
