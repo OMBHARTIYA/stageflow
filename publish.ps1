@@ -56,6 +56,7 @@ Copy-Item "target\release\stageflow.exe" $exe -Force
 Copy-Item "viewer\pkg\*" "$To\viewer\pkg" -Force
 $start = "Start stageflow.cmd"
 if (-not (Test-Same "scripts\app\$start" "$To\$start")) { Copy-Item "scripts\app\$start" $To -Force }
+Copy-Item "scripts\app\stageflow.ico" $To -Force
 Copy-Item "samples" $To -Recurse -Force
 # the examples that need no database or other server, and their made-up data
 foreach ($c in "office", "office_brackets", "office_folder", "steel", "batches") { Copy-Item "configs\$c.toml" "$To\configs" -Force }

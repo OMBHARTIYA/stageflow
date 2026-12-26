@@ -42,7 +42,7 @@ cargo install wasm-bindgen-cli --version 0.2.130 --locked
 powershell -File build-viewer.ps1                  # -> viewer/pkg, picked up by serve
 ```
 
-`serve --open` opens the browser too. `publish.ps1` tests, builds the optimised version and copies it with the examples to `../stageflow-app` (`-Undo` puts the version before it back; the projects there are never touched).
+`serve --open` opens the browser too. `publish.ps1` tests, builds the optimised version and copies it with the examples to `../stageflow-app` (`-Undo` puts the version before it back; the projects there are never touched). `scripts/add_icons.ps1` adds a desktop and Start menu icon for that copy (`-Remove` takes them away).
 
 Options: `generate --count N --seed S --out DIR --until DATE`, `build --out DIR --filter COLUMN=VALUE --incremental --full-refresh`. The same seed always gives the same files, so numbers can be checked by hand.
 

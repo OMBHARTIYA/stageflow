@@ -8,7 +8,7 @@ For someone new to VS Code and Rust. stageflow is built in Rust with AI-assisted
 |---|---|---|
 | Folder | `Rust power bi dashboard` | `stageflow-app`, beside it |
 | What is in it | the code | the finished program, no code |
-| How to start | VS Code, **Ctrl+Shift+B** | double-click **Start stageflow** or **stageflow.exe** |
+| How to start | VS Code, **Ctrl+Shift+B** | the **stageflow** icon on the desktop or in the Start menu (`scripts\add_icons.ps1` puts them there), or double-click **stageflow.exe** |
 | Address | http://127.0.0.1:3001 | http://127.0.0.1:3000 |
 | May it break? | yes, that is what it is for | no: it only changes when you publish |
 
