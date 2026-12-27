@@ -28,6 +28,7 @@ mod incremental;
 mod setup;
 mod setup_connect;
 mod setup_web;
+mod showcase;
 mod connect;
 mod demo_api;
 mod relations;
@@ -120,6 +121,15 @@ enum Command {
         #[arg(long)]
         open: bool,
     },
+    /// The public version: a front page about the idea and four examples to look at, read-only
+    /// (milestone 29). Make the examples first: generate --dataset office, steel and batches
+    Showcase {
+        /// Who can open it: this computer only, or every network with 0.0.0.0 (for a web host)
+        #[arg(long, default_value = "127.0.0.1")]
+        host: String,
+        #[arg(long, default_value_t = 3000)]
+        port: u16,
+    },
     /// One item's path through the stages, with the days spent in each
     Timeline {
         #[arg(long)]
@@ -197,6 +207,7 @@ fn main() -> ExitCode {
         Command::Values { config } => run_values(&config),
         Command::Model { config } => run_model(&config),
         Command::Serve { config, port, open } => web::serve(config, port, open),
+        Command::Showcase { host, port } => showcase::serve(&host, port),
         Command::Timeline { config, item } => run_timeline(&config, &item),
         Command::View { file, port, check } => run_view(&file, port, check),
         Command::DemoApi { port, dir, token, live } => demo_api::run(dir, port, token, live),

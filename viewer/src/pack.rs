@@ -126,7 +126,7 @@ impl Frame {
 
 /// The address of an item's page; stageflow reads it back with the usual %XX rule.
 fn item_page(id: &str) -> String {
-    let mut s = String::from("/item?id=");
+    let mut s = String::from("item?id=");
     for b in id.bytes() {
         match b {
             b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => s.push(b as char),
@@ -204,7 +204,7 @@ mod tests {
         let d: Data = serde_json::from_str(&serde_json::to_string(&page).unwrap()).unwrap();
         let e = &d.elements[0];
         assert_eq!((e.id.as_str(), e.name.as_str(), e.building.as_str(), e.group, e.stage.as_str()), ("ż 1/2", "P-1", "Block A", 2, "Fitted"));
-        assert_eq!(e.href.as_deref(), Some("/item?id=%C5%BC%201%2F2"));
+        assert_eq!(e.href.as_deref(), Some("item?id=%C5%BC%201%2F2"));
         assert_eq!(e.props, [("type".into(), "Door".into()), ("block".into(), "Block A".into())]);
         assert_eq!((e.boxes[0], e.boxes[1][1], e.glass.as_slice()), (cuboid([0.0; 3], [1.0, 0.2, 3.4]), [0.8, 0.6, 0.0], &[false, true][..]));
         assert_eq!((d.elements[1].href.as_deref(), d.elements[1].props.len()), (None, 1), "no item, no page");

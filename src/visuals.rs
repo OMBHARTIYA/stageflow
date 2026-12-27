@@ -353,7 +353,7 @@ fn items(cfg: &Config, a: &Analysis) -> Visual {
         h += &format!("<tr data-item=\"{}\" data-at=\"{}\">", esc(&r[idx[0]]), stage.map(|s| esc(&r[s])).unwrap_or_default());
         let dot = stage.map(|s| cfg.stage_colour(&r[s])).unwrap_or_default();
         for (k, &c) in idx.iter().enumerate() {
-            h += &if k == 0 { format!("<td><a href=\"/item?id={}\">{}</a></td>", url_encode(&r[c]), esc(&r[c])) } else if Some(c) == stage { format!("<td><i class=\"dot2\" style=\"background:{dot}\"></i>{}</td>", esc(&r[c])) } else { format!("<td>{}</td>", esc(&r[c])) };
+            h += &if k == 0 { format!("<td><a href=\"item?id={}\">{}</a></td>", url_encode(&r[c]), esc(&r[c])) } else if Some(c) == stage { format!("<td><i class=\"dot2\" style=\"background:{dot}\"></i>{}</td>", esc(&r[c])) } else { format!("<td>{}</td>", esc(&r[c])) };
         }
         h += "</tr>";
     }
@@ -395,7 +395,7 @@ pub fn attention(cfg: &Config, a: &Analysis) -> String {
     h += "<ul class=\"att\">";
     for s in a.stuck.iter().take(40) {
         h += &format!(
-            "<li><a href=\"/item?id={}\" data-item=\"{1}\" title=\"At {2} since {3}\"><b>{1}</b><span class=\"cs\"><i class=\"dot2\" style=\"background:{5}\"></i>{2}</span><span>{4}</span></a></li>",
+            "<li><a href=\"item?id={}\" data-item=\"{1}\" title=\"At {2} since {3}\"><b>{1}</b><span class=\"cs\"><i class=\"dot2\" style=\"background:{5}\"></i>{2}</span><span>{4}</span></a></li>",
             url_encode(&s.item_id),
             esc(&s.item_id),
             esc(&s.stage),

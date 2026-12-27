@@ -42,6 +42,10 @@ pub struct AppState {
 }
 
 impl AppState {
+    /// A state that shows this one project (the showcase has one for each).
+    pub fn of(config: PathBuf) -> Self {
+        AppState { current: std::sync::RwLock::new(Some(config)), viewed: Default::default() }
+    }
     pub fn current(&self) -> Option<PathBuf> {
         self.current.read().unwrap().clone()
     }
@@ -291,7 +295,7 @@ pub fn model_page(name: &str, model: &ifc::Model, links: &str) -> Result<String,
 }
 
 /// GET / : read the filters from the address and render the page.
-async fn page(State(st): State<Arc<AppState>>, Query(pairs): Query<Vec<(String, String)>>) -> axum::response::Response {
+pub(crate) async fn page(State(st): State<Arc<AppState>>, Query(pairs): Query<Vec<(String, String)>>) -> axum::response::Response {
     let Some(path) = st.current() else { return axum::response::Redirect::to("/projects").into_response() };
     let html = match Config::load(&path) {
         Ok(cfg) => render_page(&cfg, &pairs),
@@ -301,7 +305,7 @@ async fn page(State(st): State<Arc<AppState>>, Query(pairs): Query<Vec<(String, 
 }
 
 /// GET /item?id=107 : the drill-through page for one item.
-async fn item(State(st): State<Arc<AppState>>, Query(q): Query<Vec<(String, String)>>) -> axum::response::Response {
+pub(crate) async fn item(State(st): State<Arc<AppState>>, Query(q): Query<Vec<(String, String)>>) -> axum::response::Response {
     let Some(path) = st.current() else { return axum::response::Redirect::to("/projects").into_response() };
     let id = q.iter().find(|(k, _)| k == "id").map(|(_, v)| v.clone()).unwrap_or_default();
     let view = view_from_query(&q);
@@ -327,7 +331,7 @@ pub fn viewer_built() -> bool {
 }
 
 /// GET /viewer/viewer.js and /viewer/viewer_bg.wasm: only these two files are served.
-async fn viewer_file(UrlPath(file): UrlPath<String>) -> axum::response::Response {
+pub(crate) async fn viewer_file(UrlPath(file): UrlPath<String>) -> axum::response::Response {
     let kind = match file.as_str() {
         "viewer.js" => "text/javascript",
         "viewer_bg.wasm" => "application/wasm",
@@ -343,7 +347,7 @@ async fn viewer_file(UrlPath(file): UrlPath<String>) -> axum::response::Response
 /// page's elements (the page itself carries only each element's bounding box).
 /// Milestone 24: the browser keeps them, and asks each time if they are still right (the
 /// "ETag"): with the same model it gets a short yes instead of tens of megabytes.
-async fn model_bin(State(st): State<Arc<AppState>>, headers: axum::http::HeaderMap) -> axum::response::Response {
+pub(crate) async fn model_bin(State(st): State<Arc<AppState>>, headers: axum::http::HeaderMap) -> axum::response::Response {
     let cfg = st.current().ok_or("no project is open".to_string()).and_then(|p| Config::load(&p).map_err(|e| e.to_string()));
     let tag = cfg.as_ref().ok().and_then(|c| c.model.as_ref()?.tag());
     if tag.is_some() && headers.get(header::IF_NONE_MATCH).and_then(|v| v.to_str().ok()) == tag.as_deref() {
@@ -392,7 +396,7 @@ pub fn label(column: &str) -> String {
 }
 
 fn item_link(id: &str) -> String {
-    format!("<a href=\"/item?id={}\">{}</a>", url_encode(id), esc(id))
+    format!("<a href=\"item?id={}\">{}</a>", url_encode(id), esc(id))
 }
 
 /// Address pairs (block=A, level=3, level=4, ...) to filters; "All" (empty) is skipped.
@@ -425,16 +429,18 @@ pub fn render_page(cfg: &Config, pairs: &[(String, String)]) -> String {
         Ok(a) => (kpi_pills(cfg, &a), report(cfg, &a, pairs, view, tab), format!("As of {} · filter: {}", a.as_of, esc(&filter::describe(&filters)))),
         Err(e) => (
             String::new(),
-            format!("<p class=\"err\">{}</p><p><a href=\"/\">Reset filters</a></p>", esc(&e.to_string())),
+            format!("<p class=\"err\">{}</p><p><a href=\"./\">Reset filters</a></p>", esc(&e.to_string())),
             format!("filter: {}", esc(&filter::describe(&filters))),
         ),
     };
     format!(
         "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\
          <title>{title} · stageflow</title><style>{CSS}</style></head><body style=\"--done:{done}\"><div class=\"viz-root{one}\">\
-         <header class=\"top\"><div class=\"ttl\"><a class=\"back\" href=\"/projects\">Projects</a> <a class=\"back\" href=\"/studio\">Studio</a><h1>{title}</h1><p class=\"sub\">{subtitle}</p></div>{pills}</header>{slicers}{tabs}{body}\
-         <footer>stageflow · built in Rust with AI-assisted coding · read on this computer only</footer></div></body></html>",
+         <header class=\"top\"><div class=\"ttl\"><a class=\"back\" href=\"projects\">{home}</a> <a class=\"back\" href=\"studio\">Studio</a><h1>{title}</h1><p class=\"sub\">{subtitle}</p></div>{pills}</header>{slicers}{tabs}{body}\
+         <footer>stageflow · built in Rust with AI-assisted coding · {foot}</footer></div></body></html>",
+        foot = crate::showcase::footer(),
         title = esc(&cfg.name),
+        home = crate::showcase::home(),
         done = cfg.stage_colour(&cfg.stages.done),
         // the pages with the model fit the window on a wide screen, like a report page
         one = if tab == Tab::Progress { "" } else { " one" },
@@ -444,7 +450,7 @@ pub fn render_page(cfg: &Config, pairs: &[(String, String)]) -> String {
 
 fn error_page(msg: &str) -> String {
     format!(
-        "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><style>{CSS}</style></head><body><div class=\"viz-root\"><p class=\"err\">{}</p><p><a href=\"/projects\">Projects</a></p></div></body></html>",
+        "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><style>{CSS}</style></head><body><div class=\"viz-root\"><p class=\"err\">{}</p><p><a href=\"projects\">Projects</a></p></div></body></html>",
         esc(msg)
     )
 }
@@ -454,8 +460,8 @@ fn error_page(msg: &str) -> String {
 /// Plain HTML, so it works without JavaScript.
 pub(crate) fn slicer_form(values: &[(String, Vec<(String, usize)>)], filters: &[Filter], view: usize, tab: Tab) -> String {
     // Reset first, like the CLEAR button of a report; it keeps the page you are on
-    let reset = if tab == Tab::Overview { "/".to_string() } else { format!("/?page={}", tab.key()) };
-    let mut s = format!("<form class=\"slicers\" method=\"get\" action=\"/\"><a class=\"reset\" href=\"{reset}\">Reset</a>");
+    let reset = if tab == Tab::Overview { "./".to_string() } else { format!("./?page={}", tab.key()) };
+    let mut s = format!("<form class=\"slicers\" method=\"get\" action=\"./\"><a class=\"reset\" href=\"{reset}\">Reset</a>");
     if tab != Tab::Overview {
         s += &format!("<input type=\"hidden\" name=\"page\" value=\"{}\">", tab.key());
     }
@@ -529,9 +535,9 @@ fn page_href(pairs: &[(String, String)], tab: Tab) -> String {
         kept.insert(0, format!("page={}", tab.key()));
     }
     if kept.is_empty() {
-        "/".into()
+        "./".into()
     } else {
-        format!("/?{}", kept.join("&amp;"))
+        format!("./?{}", kept.join("&amp;"))
     }
 }
 
@@ -549,7 +555,7 @@ fn tabs(pairs: &[(String, String)], tab: Tab, has_issues: bool, has_model: bool)
         // the studio's 3D view, with the same filters
         let kept: Vec<String> = pairs.iter().filter(|(k, v)| k != "page" && k != "view" && !v.is_empty()).map(|(k, v)| format!("{}={}", url_encode(k), url_encode(v))).collect();
         let q = if kept.is_empty() { String::new() } else { format!("?{}", kept.join("&amp;")) };
-        s += &format!("<a href=\"/studio{q}#3d\">3D model</a>");
+        s += &format!("<a href=\"studio{q}#3d\">3D model</a>");
     }
     s + "</nav>"
 }
@@ -853,7 +859,7 @@ pub(crate) fn model_card(cfg: &Config, a: &Analysis, pairs: &[(String, String)],
 
         let mut counts = [0usize; 5]; // not started, in progress, done, outside the filter, no item
         let look = |e: &ifc::Element| -> Look {
-            let href = all.get(&e.guid).map(|id| format!("/item?id={}", url_encode(id)));
+            let href = all.get(&e.guid).map(|id| format!("item?id={}", url_encode(id)));
             let id = all.get(&e.guid).map(|id| format!(" · {} {id}", cfg.columns.item_id)).unwrap_or_default();
             match (chosen.get(&e.guid), all.contains_key(&e.guid)) {
                 (Some((n, st)), _) => {
@@ -894,7 +900,7 @@ pub(crate) fn model_card(cfg: &Config, a: &Analysis, pairs: &[(String, String)],
         Ok(format!(
             "<section class=\"card wide\"><h2>3D model</h2><p class=\"cs\">{}</p>{}{}{svg}</section>",
             esc(&sub),
-            view_links(pairs, view, "/"),
+            view_links(pairs, view, "./"),
             key(&entries)
         ))
     })();
@@ -1111,7 +1117,7 @@ fn item_model(cfg: &Config, id: &str, view: usize) -> String {
             return Ok(String::new());
         };
         let look = |e: &ifc::Element| -> Look {
-            let href = all.get(&e.guid).map(|i| format!("/item?id={}", url_encode(i)));
+            let href = all.get(&e.guid).map(|i| format!("item?id={}", url_encode(i)));
             if e.guid == mine {
                 Look { class: "bar-hi", tip: format!("{} · this item · {}", e.name, e.storey), href }
             } else {
@@ -1126,7 +1132,7 @@ fn item_model(cfg: &Config, id: &str, view: usize) -> String {
         Ok(format!(
             "<section class=\"card wide\"><h2>In the model</h2><p class=\"cs\">{}</p>{}{}</section>",
             esc(&sub),
-            view_links(&pairs, view, "/item"),
+            view_links(&pairs, view, "item"),
             view3d::model_svg(&model.elements, &look, view, 0.15)
         ))
     })();
@@ -1151,8 +1157,9 @@ pub fn render_item_page(cfg: &Config, id: &str, view: usize) -> String {
     format!(
         "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\
          <title>{id_e} · {title}</title><style>{CSS}</style></head><body><div class=\"viz-root\">\
-         <p><a href=\"/studio\">&larr; Studio</a> · <a href=\"/\">Report pages</a></p><header style=\"margin-bottom:12px\"><h1>{title}: {id_e}</h1></header>{body}\
-         <footer>stageflow · built in Rust with AI-assisted coding · read on this computer only</footer></div></body></html>",
+         <p><a href=\"studio\">&larr; Studio</a> · <a href=\"./\">Report pages</a></p><header style=\"margin-bottom:12px\"><h1>{title}: {id_e}</h1></header>{body}\
+         <footer>stageflow · built in Rust with AI-assisted coding · {foot}</footer></div></body></html>",
+        foot = crate::showcase::footer(),
         title = esc(&cfg.name),
         id_e = esc(id),
     )
@@ -1421,7 +1428,7 @@ mod tests {
         assert!(slicer_form(&vals, &[], 0, Tab::Overview).contains("<summary>All</summary>"));
         // on another page the form keeps the page, and Reset stays on it
         let html = slicer_form(&vals, &[], 0, Tab::Issues);
-        assert!(html.contains("name=\"page\" value=\"issues\"") && html.contains("href=\"/?page=issues\""));
+        assert!(html.contains("name=\"page\" value=\"issues\"") && html.contains("href=\"./?page=issues\""));
     }
 
     #[test]
@@ -1430,9 +1437,9 @@ mod tests {
         assert_eq!(Tab::from_query(&p), Tab::Issues);
         assert_eq!(Tab::from_query(&pairs(&[("page", "nonsense")])), Tab::Overview);
         assert_eq!(filters_from_query(&p).len(), 2, "page is not a column");
-        assert_eq!(page_href(&p, Tab::Progress), "/?page=progress&amp;block=A&amp;level=3");
-        assert_eq!(page_href(&p, Tab::Overview), "/?block=A&amp;level=3");
-        assert_eq!(page_href(&pairs(&[("page", "issues")]), Tab::Overview), "/");
+        assert_eq!(page_href(&p, Tab::Progress), "./?page=progress&amp;block=A&amp;level=3");
+        assert_eq!(page_href(&p, Tab::Overview), "./?block=A&amp;level=3");
+        assert_eq!(page_href(&pairs(&[("page", "issues")]), Tab::Overview), "./");
     }
 
     #[test]

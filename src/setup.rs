@@ -227,13 +227,17 @@ pub fn list() -> (Vec<Listed>, Vec<Listed>) {
             let p = e.path();
             if p.extension().is_some_and(|x| x == "toml") {
                 let file = p.file_stem().map(|f| f.to_string_lossy().to_string()).unwrap_or_default();
+                if crate::showcase::on() && !crate::showcase::shows(&file) {
+                    continue;
+                }
                 let name = name_of(&p).unwrap_or_else(|| file.clone());
                 examples.push(Listed { name, kinds: kinds(&p), file, config: p, slug: None });
             }
         }
     }
     let mut mine = Vec::new();
-    if let Ok(rd) = fs::read_dir(PROJECTS) {
+    // nobody's own projects are ever named in the showcase
+    if let Some(rd) = fs::read_dir(PROJECTS).ok().filter(|_| !crate::showcase::on()) {
         for e in rd.flatten() {
             let slug = e.file_name().to_string_lossy().to_string();
             if !valid_slug(&slug) {

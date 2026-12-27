@@ -188,7 +188,7 @@ pub async fn page(State(st): State<Arc<AppState>>, Query(q): Query<Pairs>) -> Re
     let Some(path) = st.current() else { return Redirect::to("/projects").into_response() };
     let html = tokio::task::spawn_blocking(move || match Config::load(&path) {
         Ok(cfg) => render(&cfg, &path, &q),
-        Err(e) => format!("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><style>{CSS}</style></head><body><div class=\"viz-root\"><p class=\"err\">{}</p><p><a href=\"/projects\">Projects</a></p></div></body></html>", esc(&e.to_string())),
+        Err(e) => format!("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><style>{CSS}</style></head><body><div class=\"viz-root\"><p class=\"err\">{}</p><p><a href=\"projects\">Projects</a></p></div></body></html>", esc(&e.to_string())),
     })
     .await
     .unwrap_or_else(|_| "the page could not be made".into());
@@ -208,13 +208,13 @@ fn render(cfg: &Config, path: &Path, q: &Pairs) -> String {
             let msg = e.to_string();
             let file = msg.contains("cannot open") && path.starts_with("configs");
             let hint = if file { "<p class=\"cs\">The examples' data is made on this computer: run <code>stageflow generate</code> (add <code>--dataset modular</code>, <code>steel</code> or <code>factory</code> for the test scenes).</p>" } else { "" };
-            let reset = if filters.is_empty() { "" } else { "<p><a href=\"/studio\">Reset filters</a></p>" };
-            return shell(cfg, path, "", "", &format!("<section class=\"card need\"><h2>The data can't be shown</h2><p class=\"err\">{}</p>{hint}{reset}<p><a href=\"/projects\">All projects</a></p></section>", esc(&msg)));
+            let reset = if filters.is_empty() { "" } else { "<p><a href=\"studio\">Reset filters</a></p>" };
+            return shell(cfg, path, "", "", &format!("<section class=\"card need\"><h2>The data can't be shown</h2><p class=\"err\">{}</p>{hint}{reset}<p><a href=\"projects\">All projects</a></p></section>", esc(&msg)));
         }
     };
     let slicers = match analysis::filter_values(cfg) {
         // the dashboard's slicers, pointed at this page
-        Ok(v) => web::slicer_form(&v, &filters, 0, web::Tab::Overview).replacen("action=\"/\"", "action=\"/studio\"", 1).replacen("href=\"/\"", "href=\"/studio\"", 1),
+        Ok(v) => web::slicer_form(&v, &filters, 0, web::Tab::Overview).replacen("action=\"./\"", "action=\"studio\"", 1).replacen("href=\"./\"", "href=\"studio\"", 1),
         Err(e) => format!("<p class=\"err\">{}</p>", esc(&e.to_string())),
     };
     let events = cfg.read_events().unwrap_or_else(|_| Arc::new(Table::new(vec![])));
@@ -254,6 +254,8 @@ fn render(cfg: &Config, path: &Path, q: &Pairs) -> String {
         js = STUDIO_JS
             .replace("__FIRST__", &first.to_string())
             .replace("__MODEL__", if cfg.model.is_some() { "true" } else { "false" })
+            // the showcase's data never changes, so there is nothing to ask for
+            .replace("__LIVE__", if crate::showcase::on() { "false" } else { "true" })
             .replace("__VERSION__", &version.to_string())
             .replace("__SINCE__", web::SINCE_LAST_MODEL)
             .replace("__STAGES__", &serde_json::to_string(&cfg.stage_colours()).unwrap_or("[]".into()).replace("</", "<\\/")),
@@ -280,7 +282,7 @@ fn shell(cfg: &Config, path: &Path, tiles: &str, slicers: &str, body: &str) -> S
     let (examples, mine) = crate::setup::list();
     let link = |l: &crate::setup::Listed| {
         let on = if l.config == path { " class=\"on\"" } else { "" };
-        format!("<a{on} href=\"/open?config={}\">{} <span class=\"cs\">{}</span></a>", url_encode(&l.config.to_string_lossy()), esc(&l.name), esc(&l.file))
+        format!("<a{on} href=\"open?config={}\">{} <span class=\"cs\">{}</span></a>", url_encode(&l.config.to_string_lossy()), esc(&l.name), esc(&l.file))
     };
     let mut menu = String::new();
     for (title, list) in [("Your projects", &mine), ("Examples", &examples)] {
@@ -296,7 +298,7 @@ fn shell(cfg: &Config, path: &Path, tiles: &str, slicers: &str, body: &str) -> S
         .map(|p| {
             let file = path.parent().map(|d| d.join(&p.config)).unwrap_or(p.config.clone());
             let on = if file.file_name() == path.file_name() { " class=\"on\" aria-current=\"page\"" } else { "" };
-            format!("<a{on} href=\"/open?config={}\">{}</a>", url_encode(&file.to_string_lossy()), esc(&p.name))
+            format!("<a{on} href=\"open?config={}\">{}</a>", url_encode(&file.to_string_lossy()), esc(&p.name))
         })
         .collect();
     let tabs = if tabs.is_empty() { tabs } else { format!("<nav class=\"ptabs\" aria-label=\"Pages\">{tabs}</nav>") };
@@ -308,9 +310,11 @@ fn shell(cfg: &Config, path: &Path, tiles: &str, slicers: &str, body: &str) -> S
     format!(
         "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\
          <title>{t} · stageflow studio</title><style>{CSS}{STUDIO_CSS}</style></head><body><div class=\"viz-root studio\">\
-         <header class=\"sbar\"><details class=\"proj\"><summary><h1>{t}</h1></summary><nav class=\"opts\">{menu}<a class=\"all\" href=\"/projects\">All projects and new ones…</a></nav></details>{tabs}{tiles}</header>\
-         <div class=\"fbar\">{slicers}<span class=\"tools\">{panes}{three}<a class=\"reset\" href=\"/\">Report pages</a></span></div>{body}\
-         <footer>stageflow · built in Rust with AI-assisted coding · read on this computer only</footer></div></body></html>",
+         <header class=\"sbar\"><details class=\"proj\"><summary><h1>{t}</h1></summary><nav class=\"opts\">{menu}<a class=\"all\" href=\"projects\">{all}</a></nav></details>{tabs}{tiles}</header>\
+         <div class=\"fbar\">{slicers}<span class=\"tools\">{panes}{three}<a class=\"reset\" href=\"./\">Report pages</a></span></div>{body}\
+         <footer>stageflow · built in Rust with AI-assisted coding · {foot}</footer></div></body></html>",
+        foot = crate::showcase::footer(),
+        all = if crate::showcase::on() { "About this idea" } else { "All projects and new ones…" },
         three = if cfg.model.is_some() && !slicers.is_empty() { "<a class=\"reset three\" href=\"#3d\">3D model</a>" } else { "" },
         t = esc(&cfg.name)
     )
@@ -612,13 +616,13 @@ root.classList.add("js");
   };
   const again = what => { sessionStorage.setItem("stageflow.news", what); location.reload(); };
   const check = async () => {
-    const [v, what] = (await (await fetch("/studio/version")).text()).split("\n");
+    const [v, what] = (await (await fetch("studio/version")).text()).split("\n");
     if (v === "__VERSION__") return;
     const said = what || "New data arrived";
     if (Date.now() - used > 15000 && !timer) again(said); else note(said + " · Show it", () => again(said));
   };
   const quiet = () => check().catch(() => {});
-  setInterval(quiet, 4000);
+  if (__LIVE__) setInterval(quiet, 4000);
   const told = sessionStorage.getItem("stageflow.news");
   if (told) { sessionStorage.removeItem("stageflow.news"); note("Updated: " + told, () => $("#newdata").remove()); 
     // gone after a while, counted from when somebody can see it
@@ -663,7 +667,7 @@ async function show(i) {
     const d = dayOf(want); want = null; out.textContent = d;
     try {
       const q = filters(); q.append("asof", d); q.append("_v", wanted());
-      const res = await fetch("/studio/frame?" + q);
+      const res = await fetch("studio/frame?" + q);
       if (!res.ok) { say(await res.text()); continue; }
       say("");
       const f = await res.json();
@@ -692,7 +696,7 @@ function filtered() {
     s.classList.toggle("on", on.length > 0);
   });
   const q = filters().toString();
-  history.replaceState(null, "", "/studio" + (q ? "?" + q : "") + location.hash);
+  history.replaceState(null, "", "studio" + (q ? "?" + q : "") + location.hash);
   form.querySelector(".reset").classList.toggle("off", !q);
   show(+r.value);
 }

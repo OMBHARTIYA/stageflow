@@ -1,0 +1,16 @@
+# Nothing goes to the web host except what is named here. So private notes, somebody's own
+# projects, models and passwords stay on this computer even if they lie in this folder.
+/*
+!Dockerfile
+!Cargo.toml
+!Cargo.lock
+!src
+!viewer
+viewer/pkg
+!showcase
+!configs
+configs/*
+!configs/office.toml
+!configs/office_brackets.toml
+!configs/steel.toml
+!configs/batches.toml

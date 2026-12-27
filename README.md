@@ -15,7 +15,7 @@ It started as a Rust rebuild of a Power BI unit-progress report, made general so
 Needs Rust (`rustup`, `cargo`) and, on Windows, the Visual Studio C++ Build Tools. In this folder:
 
 ```
-cargo test --workspace                             # run the checks (122 + 42 for the 3D viewer)
+cargo test --workspace                             # run the checks (124 + 42 for the 3D viewer)
 
 cargo run -- generate --dataset office             # one building: 308 façade panels, floors, brackets -> output/office
 cargo run -- serve --config configs/office.toml    # start here: dashboard at http://127.0.0.1:3000
@@ -552,9 +552,20 @@ stageflow/
 
 The program needs nothing else on the other computer: Microsoft's C runtime is built in (`.cargo/config.toml`), and when port 3000 is taken by another program it uses the next free one. The licences of the open-source parts go along as `THIRD-PARTY.txt`. The setup file is not signed, so Windows warns about an unknown publisher.
 
+## The public showcase
+
+`stageflow showcase` is the version that may stand on a public web page. Its front page presents the idea (what a report tool and a design tool can do on one screen, and how it was made with AI), and four examples can be tried: the office, its brackets, the steel frame and the batches. It only has pages to look at: no uploads, no setup, no connections. Each project has its own address (`/p/office/studio`), so visitors never change each other's view and a link can be shared.
+
+```
+cargo run -- showcase          # on this computer: http://127.0.0.1:3000
+```
+
+The `Dockerfile` builds it for a web host (Vercel, Render or any other that takes one): it compiles the program and the viewer, makes the example data with `generate`, and listens on `PORT` (80 if there is none). `.dockerignore` and `.vercelignore` list the few files that may be sent; everything else in the folder stays here. The container itself has not been built yet: there is no Docker on the computer it was written on.
+
 ## Status
 
 - Milestone 28: phone and tablet sizes, and the 3D model turns, slides and zooms with fingers. Done.
+- Milestone 29: a read-only showcase for a public web page, with a front page about the idea. Works here; not published.
 - Milestone 27: an installer to give to other people. Done.
 - Milestone 0: stage list as a Rust `enum`. Done.
 - Milestone 1: synthetic data generator. Done.

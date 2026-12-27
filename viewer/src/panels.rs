@@ -153,7 +153,7 @@ mod tests {
             storey: "Level 1".into(),
             group: 2,
             stage: "Fitted".into(),
-            href: Some(format!("/item?id={id}")),
+            href: Some(format!("item?id={id}")),
             props: vec![("block".into(), block.into()), ("type".into(), kind.into()), ("panel_id".into(), id.into())],
             boxes: vec![cuboid([0.0; 3], [1.0, 1.0, 1.0])],
             glass: vec![],
@@ -177,7 +177,7 @@ mod tests {
         assert!(h.contains("data-value=\"type\" data-v=\"Door &lt;1&gt;\""));
         assert!(h.contains("data-colour=\"block\""), "palette button for a colourable column");
         assert!(!h.contains("data-colour=\"panel_id\""));
-        assert!(h.contains("/item?id=1"));
+        assert!(h.contains("\"item?id=1"));
     }
 
     #[test]

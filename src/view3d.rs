@@ -257,7 +257,7 @@ mod tests {
     }
 
     fn plain(e: &Element) -> Look {
-        Look { class: "seg-1", tip: e.name.clone(), href: Some(format!("/item?id={}", e.name)) }
+        Look { class: "seg-1", tip: e.name.clone(), href: Some(format!("item?id={}", e.name)) }
     }
 
     #[test]
@@ -298,7 +298,7 @@ mod tests {
         let svg = model_svg(&els, &plain, 0, 0.15);
         let (near, far) = (svg.find("<title>near").unwrap(), svg.find("<title>far").unwrap());
         assert!(far < near, "seen from the south-west, block B (east) is further away");
-        assert!(svg.contains("href=\"/item?id=near\""));
+        assert!(svg.contains("href=\"item?id=near\""));
         assert!(svg.contains(">Block A</text>") && svg.contains(">Block B</text>"));
         // from the north-east it is the other way round
         let svg = model_svg(&els, &plain, 2, 0.15);
