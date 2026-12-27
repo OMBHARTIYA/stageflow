@@ -4,7 +4,9 @@ A general tool, written entirely in Rust, for any data where **items move throug
 
 It started as a Rust rebuild of a Power BI unit-progress report, made general so the same logic works for other processes.
 
-**Built with AI-assisted coding.** Om Bhartiya designs each step, defines the KPIs and checks every output. An AI coding assistant (Claude) helps write much of the Rust code.
+**Live demo:** https://om-stageflow.vercel.app (read-only, made-up data; the first page can take a few seconds to wake up).
+
+**Built with AI-assisted coding.** Om Bhartiya sets the idea, the features and the look, and tries out the result. The AI assistant (Claude Code) writes the Rust code and its tests.
 
 **Data:** synthetic only. No company data, files or APIs are used.
 
@@ -565,7 +567,7 @@ The `Dockerfile` builds it for a web host (Vercel, Render or any other that take
 ## Status
 
 - Milestone 28: phone and tablet sizes, and the 3D model turns, slides and zooms with fingers. Done.
-- Milestone 29: a read-only showcase for a public web page, with a front page about the idea. Works here; not published.
+- Milestone 29: a read-only showcase for a public web page, with a front page about the idea. Public at https://om-stageflow.vercel.app. Done.
 - Milestone 27: an installer to give to other people. Done.
 - Milestone 0: stage list as a Rust `enum`. Done.
 - Milestone 1: synthetic data generator. Done.
