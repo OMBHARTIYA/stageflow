@@ -53,7 +53,7 @@ Filename: "{app}\stageflow.exe"; WorkingDir: "{app}"; Description: "Start stagef
 
 [Code]
 { Windows locks a program while it runs, so then it can't be replaced or removed. }
-function IsRunning(): Boolean;
+function IsLocked(): Boolean;
 var
   F: TFileStream;
 begin
@@ -64,6 +64,22 @@ begin
     F.Free;
   except
     Result := True;
+  end;
+end;
+
+{ A virus scanner may hold the file for a moment after stageflow is closed, so a locked
+  file is looked at again for up to five seconds before it counts as running. }
+function IsRunning(): Boolean;
+var
+  Tries: Integer;
+begin
+  Result := IsLocked();
+  Tries := 0;
+  while Result and (Tries < 10) do
+  begin
+    Sleep(500);
+    Result := IsLocked();
+    Tries := Tries + 1;
   end;
 end;
 
